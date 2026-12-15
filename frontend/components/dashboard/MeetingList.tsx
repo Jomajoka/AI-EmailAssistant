@@ -1,5 +1,6 @@
 import type { Meeting } from "@/types";
 import { formatTime, parseLocalDate } from "@/lib/dates";
+import MeetingExportLinks from "./MeetingExportLinks";
 import SourceEmailLink from "./SourceEmailLink";
 
 type Props = {
@@ -39,6 +40,7 @@ export default function MeetingList({ meetings }: Props) {
               <p className="text-xs text-gray-400 mt-0.5 truncate">{meeting.description}</p>
             )}
             <SourceEmailLink source={meeting.source_email} />
+            <MeetingExportLinks meeting={meeting} />
           </div>
         </div>
       ))}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Meeting } from "@/types";
 import { formatTime, parseLocalDate } from "@/lib/dates";
+import MeetingExportLinks from "./MeetingExportLinks";
 import SourceEmailLink from "./SourceEmailLink";
 
 type Props = {
@@ -108,6 +109,7 @@ export default function MeetingCalendar({ meetings }: Props) {
                 <p className="text-xs text-gray-500 mt-1">{meeting.description}</p>
               )}
               <SourceEmailLink source={meeting.source_email} />
+              <MeetingExportLinks meeting={meeting} />
             </div>
           ))}
         </div>
