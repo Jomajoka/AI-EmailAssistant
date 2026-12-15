@@ -11,6 +11,7 @@ from app.database.db import (
     mark_email_processed,
     record_processing_failure,
 )
+from app.security.encryption import encrypt_value
 from app.services.agent_service import (
     LLMError,
     clean_meetings,
@@ -52,7 +53,7 @@ def _save_result(email_id, result):
             SET summary = %s, category = %s, priority = %s
             WHERE id = %s
         """, (
-            result["summary"],
+            encrypt_value(result["summary"]),
             result["category"],
             result["priority"],
             email_id

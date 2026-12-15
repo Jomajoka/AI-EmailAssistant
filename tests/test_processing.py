@@ -1,6 +1,7 @@
 import pytest
 
 from app.database.db import get_connection, insert_email
+from app.security.encryption import decrypt_value
 from app.services import processing_service
 from app.services.agent_service import LLMBadOutput
 
@@ -40,12 +41,13 @@ def _seed(subjects):
 
 
 def _rows(sql):
+    """Query rows, with encrypted cells decrypted."""
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(sql)
     rows = cursor.fetchall()
     conn.close()
-    return rows
+    return [tuple(decrypt_value(v) if isinstance(v, str) else v for v in row) for row in rows]
 
 
 @pytest.fixture

@@ -296,8 +296,8 @@ def insert_task(cursor, task):
     )
     VALUES (%s, %s, %s, %s, %s)
     """, (
-        task["title"],
-        task.get("description"),
+        encrypt_value(task["title"]),
+        encrypt_value(task.get("description")),
         task.get("due_date"),
         task.get("priority"),
         task.get("source_email_id")
@@ -316,11 +316,11 @@ def insert_meeting(cursor, meeting):
     )
     VALUES (%s, %s, %s, %s, %s, %s)
     """, (
-        meeting["title"],
+        encrypt_value(meeting["title"]),
         meeting["meeting_date"],
         meeting.get("start_time"),
         meeting.get("end_time"),
-        meeting.get("description"),
+        encrypt_value(meeting.get("description")),
         meeting.get("source_email_id")
     ))
 
@@ -339,7 +339,10 @@ def get_tasks_for_user(user_id):
 
     rows = cursor.fetchall()
     conn.close()
-    return rows
+    return [
+        (task_id, decrypt_value(title), decrypt_value(description), due_date, priority, status)
+        for task_id, title, description, due_date, priority, status in rows
+    ]
 
 def get_meetings_for_user(user_id):
     conn = get_connection()
@@ -355,7 +358,10 @@ def get_meetings_for_user(user_id):
 
     rows = cursor.fetchall()
     conn.close()
-    return rows
+    return [
+        (meeting_id, decrypt_value(title), meeting_date, start_time, end_time, decrypt_value(description))
+        for meeting_id, title, meeting_date, start_time, end_time, description in rows
+    ]
 
 def update_task_status(task_id: int, status: str, user_id: int):
     conn = get_connection()
@@ -395,7 +401,7 @@ def get_emails_for_user(user_id, limit=20):
             decrypt_value(sender),
             decrypt_value(subject),
             received_at,
-            summary,
+            decrypt_value(summary),
             category,
             priority,
         )
