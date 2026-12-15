@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useDashboard } from "@/hooks/useDashboard";
-import EmailList from "@/components/dashboard/EmailList";
+import EmailsPanel from "@/components/dashboard/EmailsPanel";
 import MeetingList from "@/components/dashboard/MeetingList";
 import TaskList from "@/components/dashboard/TaskList";
 import ActionBar from "@/components/dashboard/ActionBar";
@@ -16,7 +16,11 @@ import { GmailAccountContext } from "@/lib/gmail";
 type MeetingView = "list" | "calendar";
 
 export default function Dashboard() {
-  const { user, emails, meetings, tasks, job, checkingAuth, dataLoaded, handleSyncProcess, handleToggleTask } = useDashboard();
+  const {
+    user, emails, meetings, tasks, job, checkingAuth, dataLoaded,
+    emailFilters, hasMoreEmails, loadingMore, changeEmailFilters, loadMoreEmails,
+    handleSyncProcess, handleToggleTask,
+  } = useDashboard();
   const [meetingView, setMeetingView] = useState<MeetingView>("list");
 
   if (checkingAuth) {
@@ -27,7 +31,8 @@ export default function Dashboard() {
     );
   }
 
-  const firstRun = dataLoaded && emails.length === 0 && !user?.last_sync_time;
+  const filtered = !!(emailFilters.category || emailFilters.priority);
+  const firstRun = dataLoaded && !filtered && emails.length === 0 && !user?.last_sync_time;
 
   return (
     <GmailAccountContext.Provider value={user?.email}>
@@ -50,14 +55,14 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
       {/* Emails */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 lg:col-span-2 flex flex-col min-w-0">
-        <h2 className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-4">
-          Emails
-        </h2>
-        <div className="lg:overflow-y-auto lg:max-h-[600px] pr-1">
-          <EmailList emails={emails} />
-        </div>
-      </div>
+      <EmailsPanel
+        emails={emails}
+        filters={emailFilters}
+        hasMore={hasMoreEmails}
+        loadingMore={loadingMore}
+        onFiltersChange={changeEmailFilters}
+        onLoadMore={loadMoreEmails}
+      />
 
       {/* Side column */}
       <div className="lg:col-span-1 flex flex-col gap-6 min-w-0">

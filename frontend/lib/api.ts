@@ -1,4 +1,4 @@
-import type { Job, ProcessResult, SyncResult } from "@/types";
+import type { Email, EmailFilters, Job, ProcessResult, SyncResult } from "@/types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 let csrfToken: string | null = null;
@@ -86,7 +86,19 @@ export const updateTaskStatus = (taskId: number, status: string) =>
 
 
 // Emails
-export const getEmails = () => request("/emails");
+export const EMAIL_PAGE_SIZE = 20;
+
+/** One page of emails, newest first. Pass the last email shown to get the next page. */
+export const getEmails = (filters: EmailFilters = {}, after?: Email): Promise<Email[]> => {
+  const params = new URLSearchParams({ limit: String(EMAIL_PAGE_SIZE) });
+  if (filters.category) params.set("category", filters.category);
+  if (filters.priority) params.set("priority", filters.priority);
+  if (after) {
+    params.set("before_received_at", after.received_at);
+    params.set("before_id", String(after.id));
+  }
+  return request(`/emails?${params.toString()}`);
+};
 
 // Tasks
 export const getTasks = () => request("/tasks");

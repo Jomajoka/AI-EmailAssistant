@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.database.db import get_emails_for_user
 from app.database.db import get_connection
 from app.auth.dependencies import get_current_user, get_or_create_csrf_token, verify_csrf_token
@@ -99,9 +99,33 @@ def get_me(request: Request, user_id: int = Depends(get_current_user)):
         "csrf_token": get_or_create_csrf_token(request)
     }
 
+Category = Literal["Work", "Personal", "Promotional", "Finance", "Travel", "Social", "Other"]
+Priority = Literal["High", "Medium", "Low"]
+
+
 @router.get("/emails")
-def get_emails(user_id: int = Depends(get_current_user)):
-    emails = get_emails_for_user(user_id)
+def get_emails(
+    user_id: int = Depends(get_current_user),
+    limit: int = Query(20, ge=1, le=100),
+    before_received_at: datetime | None = Query(None, description="received_at of the last email shown"),
+    before_id: int | None = Query(None, description="id of the last email shown"),
+    category: Category | None = None,
+    priority: Priority | None = None,
+    since: date | None = None,
+    until: date | None = Query(None, description="inclusive"),
+):
+    """Newest first. For the next page pass the last email's received_at and id."""
+    before = None
+    if before_received_at is not None and before_id is not None:
+        # Stored as naive UTC; the API sends received_at with a Z suffix.
+        if before_received_at.tzinfo is not None:
+            before_received_at = before_received_at.astimezone(timezone.utc).replace(tzinfo=None)
+        before = (before_received_at, before_id)
+
+    emails = get_emails_for_user(
+        user_id, limit=limit, before=before, category=category, priority=priority,
+        since=since, until=until,
+    )
 
     return [
         {

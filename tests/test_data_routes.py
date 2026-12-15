@@ -25,11 +25,13 @@ class _FakeRequest:
     session = {}
 
 
-def test_email_timestamps_are_marked_utc(db):
+def test_email_timestamps_are_marked_utc(client):
     # Naive ISO strings are parsed as local time by browsers, which moves
     # 23:30 UTC to the next or previous day depending on the user's zone.
-    user_id = _user_with_email()
-    [email] = data.get_emails(user_id=user_id)
+    from tests.conftest import log_in
+
+    log_in(client, _user_with_email())
+    [email] = client.get("/emails").json()
     assert email["received_at"] == "2025-12-15T23:30:00Z"
 
 

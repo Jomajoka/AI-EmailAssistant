@@ -93,6 +93,12 @@ def init_db():
         ADD COLUMN IF NOT EXISTS last_error TEXT
     """)
 
+    # Indexes for the per-user listings and joins.
+    cursor.execute("CREATE INDEX IF NOT EXISTS emails_user_received ON emails (user_id, received_at DESC, id DESC)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS emails_user_unprocessed ON emails (user_id) WHERE processed = FALSE")
+    cursor.execute("CREATE INDEX IF NOT EXISTS tasks_source_email ON tasks (source_email_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS meetings_source_email ON meetings (source_email_id)")
+
     # Background Sync & Process runs. The partial unique index allows one
     # queued/running job per user, so concurrent starts can't create two.
     cursor.execute("""
@@ -452,17 +458,40 @@ def update_task_status(task_id: int, status: str, user_id: int):
     return updated
 
 
-def get_emails_for_user(user_id, limit=20):
+def get_emails_for_user(user_id, limit=20, before=None, category=None, priority=None,
+                        since=None, until=None):
+    """Newest first. `before` = (received_at, id) of the last email already shown.
+
+    since/until are dates (until inclusive), compared against received_at in UTC.
+    """
+    conditions = ["user_id = %s"]
+    params = [user_id]
+    if before is not None:
+        conditions.append("(received_at, id) < (%s, %s)")
+        params += list(before)
+    if category is not None:
+        conditions.append("category = %s")
+        params.append(category)
+    if priority is not None:
+        conditions.append("priority = %s")
+        params.append(priority)
+    if since is not None:
+        conditions.append("received_at >= %s")
+        params.append(since)
+    if until is not None:
+        conditions.append("received_at < %s::date + 1")
+        params.append(until)
+
     conn = get_connection()
     cursor = conn.cursor()
 
-    cursor.execute("""
+    cursor.execute(f"""
         SELECT id, thread_id, sender, subject, received_at, summary, category, priority
         FROM emails
-        WHERE user_id = %s
-        ORDER BY received_at DESC
+        WHERE {" AND ".join(conditions)}
+        ORDER BY received_at DESC, id DESC
         LIMIT %s
-    """, (user_id, limit))
+    """, (*params, limit))
 
     rows = cursor.fetchall()
     conn.close()

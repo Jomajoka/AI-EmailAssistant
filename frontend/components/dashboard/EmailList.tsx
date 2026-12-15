@@ -3,11 +3,12 @@ import EmailCard from "./EmailCard";
 
 type Props = {
   emails: Email[];
+  emptyText?: string;
 };
 
-export default function EmailList({ emails }: Props) {
+export default function EmailList({ emails, emptyText = "No emails found." }: Props) {
   if (emails.length === 0) {
-    return <p className="text-sm text-gray-400 text-center py-8">No emails found.</p>;
+    return <p className="text-sm text-gray-400 text-center py-8">{emptyText}</p>;
   }
 
   return (

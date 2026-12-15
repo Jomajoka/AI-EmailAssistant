@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
+  EMAIL_PAGE_SIZE,
   getActiveJob,
   getEmails,
   getJob,
@@ -12,12 +13,12 @@ import {
   updateTaskStatus,
 } from "@/lib/api";
 import { isActive, jobResultMessage } from "@/lib/jobs";
-import type { Email, Job, Meeting, Task, User } from "@/types";
+import type { Email, EmailFilters, Job, Meeting, Task, User } from "@/types";
 
 const POLL_MS = 1500;
 
-function loadData() {
-  return Promise.allSettled([getEmails(), getMeetings(), getTasks()]);
+function loadData(filters: EmailFilters = {}) {
+  return Promise.allSettled([getEmails(filters), getMeetings(), getTasks()]);
 }
 
 export function useDashboard() {
@@ -30,16 +31,55 @@ export function useDashboard() {
   const [job, setJob] = useState<Job | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [emailFilters, setEmailFilters] = useState<EmailFilters>({});
+  const [hasMoreEmails, setHasMoreEmails] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const filtersRef = useRef<EmailFilters>({});
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const applyData = useCallback(([e, m, t]: Awaited<ReturnType<typeof loadData>>) => {
-    if (e.status === "fulfilled") setEmails(e.value);
+    if (e.status === "fulfilled") {
+      setEmails(e.value);
+      setHasMoreEmails(e.value.length === EMAIL_PAGE_SIZE);
+    }
     if (m.status === "fulfilled") setMeetings(m.value);
     if (t.status === "fulfilled") setTasks(t.value);
     setDataLoaded(true);
   }, []);
 
-  const refreshData = useCallback(() => loadData().then(applyData), [applyData]);
+  const refreshData = useCallback(() => loadData(filtersRef.current).then(applyData), [applyData]);
+
+  const changeEmailFilters = async (filters: EmailFilters) => {
+    setEmailFilters(filters);
+    filtersRef.current = filters;
+    try {
+      const page = await getEmails(filters);
+      if (filtersRef.current !== filters) return; // a newer change won
+      setEmails(page);
+      setHasMoreEmails(page.length === EMAIL_PAGE_SIZE);
+    } catch (err) {
+      console.error(err);
+      toast.error("Could not load emails");
+    }
+  };
+
+  const loadMoreEmails = async () => {
+    const last = emails[emails.length - 1];
+    if (!last) return;
+    const filters = filtersRef.current;
+    setLoadingMore(true);
+    try {
+      const page = await getEmails(filters, last);
+      if (filtersRef.current !== filters) return;
+      setEmails((prev) => [...prev, ...page]);
+      setHasMoreEmails(page.length === EMAIL_PAGE_SIZE);
+    } catch (err) {
+      console.error(err);
+      toast.error("Could not load more emails");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const refreshUser = useCallback(async () => {
     try {
@@ -139,6 +179,11 @@ export function useDashboard() {
     job,
     checkingAuth,
     dataLoaded,
+    emailFilters,
+    hasMoreEmails,
+    loadingMore,
+    changeEmailFilters,
+    loadMoreEmails,
     handleSyncProcess,
     handleToggleTask,
   };

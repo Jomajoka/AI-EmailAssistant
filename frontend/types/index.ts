@@ -72,4 +72,9 @@ type Job = {
   error: string | null;
 };
 
-export type { User, SourceEmail, Email, Meeting, Task, SyncResult, ProcessResult, Job, JobProgress };
+type EmailFilters = {
+  category?: string;
+  priority?: string;
+};
+
+export type { EmailFilters, User, SourceEmail, Email, Meeting, Task, SyncResult, ProcessResult, Job, JobProgress };
