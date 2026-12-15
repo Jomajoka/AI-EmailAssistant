@@ -117,7 +117,7 @@ def process_single_email(user_id, email_id):
     lock_conn = get_connection()
     try:
         cursor = lock_conn.cursor()
-        cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", (PROCESS_LOCK_CLASS, user_id))
+        cursor.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", (PROCESS_LOCK_CLASS, user_id))
         if not cursor.fetchone()[0]:
             raise ProcessingAlreadyRunning()
 
@@ -149,11 +149,13 @@ def process_unprocessed_emails(user_id, on_progress=None):
     lock_conn = get_connection()
     try:
         cursor = lock_conn.cursor()
-        cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", (PROCESS_LOCK_CLASS, user_id))
+        cursor.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", (PROCESS_LOCK_CLASS, user_id))
         if not cursor.fetchone()[0]:
             raise ProcessingAlreadyRunning()
 
-        # The lock is released when lock_conn closes.
+        # A transaction-level lock: lock_conn never commits, so it is held until
+        # close() rolls back. Unlike a session lock it can't outlive this request
+        # on a shared server connection when DATABASE_URL uses a transaction pooler.
         return _process_batch(user_id, on_progress)
     finally:
         lock_conn.close()
