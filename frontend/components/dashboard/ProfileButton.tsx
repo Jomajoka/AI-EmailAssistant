@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { logout } from "@/lib/api";
+import { deleteAccount, logout } from "@/lib/api";
+import toast from "react-hot-toast";
 
 type User = {
   user_id: number;
@@ -43,7 +44,21 @@ function formatDate(dateStr: string) {
 
 export default function ProfileButton({ user }: Props) {
   const [open, setOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+    } catch (err) {
+      console.error(err);
+      toast.error("Could not delete your account, please try again");
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -111,6 +126,48 @@ export default function ProfileButton({ user }: Props) {
           >
             Sign out
           </button>
+
+          {/* Delete account */}
+          {!confirmingDelete ? (
+            <button
+              onClick={() => setConfirmingDelete(true)}
+              className="w-full text-xs text-gray-400 hover:text-red-700 hover:bg-red-50 py-1.5 rounded-lg transition-all text-left px-2"
+            >
+              Delete account…
+            </button>
+          ) : (
+            <div className="flex flex-col gap-2 rounded-lg border border-red-100 bg-red-50 p-2">
+              <p className="text-xs text-red-700">
+                This removes EmailAssist&apos;s access to your Gmail and permanently deletes your
+                synced emails, tasks and meetings. Type <strong>delete</strong> to confirm.
+              </p>
+              <input
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+                aria-label="Type delete to confirm"
+                className="text-xs border border-red-200 rounded-md px-2 py-1 bg-white"
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={handleDelete}
+                  disabled={confirmText.trim().toLowerCase() !== "delete" || deleting}
+                  className="flex-1 text-xs bg-red-600 text-white rounded-md py-1 disabled:opacity-40"
+                >
+                  {deleting ? "Deleting…" : "Delete account"}
+                </button>
+                <button
+                  onClick={() => {
+                    setConfirmingDelete(false);
+                    setConfirmText("");
+                  }}
+                  className="flex-1 text-xs text-gray-600 border border-gray-200 bg-white rounded-md py-1"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
         </div>
       )}

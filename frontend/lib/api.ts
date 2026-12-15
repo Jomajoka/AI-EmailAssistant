@@ -70,6 +70,13 @@ export const logout = async () => {
   window.location.href = "/login";
 };
 
+// Account deletion: revokes Google access and deletes all data
+export const deleteAccount = async () => {
+  await request("/me", { method: "DELETE" });
+  csrfToken = null;
+  window.location.href = "/login";
+};
+
 export const updateTaskStatus = (taskId: number, status: string) =>
   request(`/tasks/${taskId}/status`, {
     method: "PATCH",

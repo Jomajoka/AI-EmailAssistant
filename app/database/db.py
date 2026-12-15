@@ -178,6 +178,41 @@ def get_latest_emails(user_id, limit=5):
     ]
 
 
+def get_user_tokens(user_id):
+    """(access_token, refresh_token), decrypted."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT access_token, refresh_token FROM users WHERE id = %s", (user_id,))
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None, None
+    return decrypt_value(row[0]), decrypt_value(row[1])
+
+
+def delete_user_data(user_id):
+    """Delete the user and everything derived from their mail, in one transaction."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+        DELETE FROM tasks WHERE source_email_id IN (SELECT id FROM emails WHERE user_id = %s)
+        """, (user_id,))
+        cursor.execute("""
+        DELETE FROM meetings WHERE source_email_id IN (SELECT id FROM emails WHERE user_id = %s)
+        """, (user_id,))
+        cursor.execute("DELETE FROM emails WHERE user_id = %s", (user_id,))
+        cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def get_last_sync(user_id):
     conn = get_connection()
     cursor = conn.cursor()

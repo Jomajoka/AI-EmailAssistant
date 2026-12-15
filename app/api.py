@@ -8,6 +8,7 @@ from app.routers.data import router as data_router
 from app.auth.google import ReauthRequired
 from app.auth.routes import router as auth_router
 from app.routers.sync import router as sync_router
+from app.routers.account import router as account_router
 from app.security.encryption import validate_encryption_config
 from app.config import (
     SESSION_MAX_AGE_SECONDS,
@@ -55,5 +56,6 @@ def create_app():
     app.include_router(sync_router)
     app.include_router(process_router)
     app.include_router(data_router)
+    app.include_router(account_router)
 
     return app  
