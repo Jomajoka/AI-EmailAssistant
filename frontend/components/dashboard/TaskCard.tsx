@@ -70,11 +70,8 @@ export default function TaskCard({ task, onToggle }: Props) {
           }`}>
             {task.title}
           </p>
-          <span className="flex items-center gap-2 shrink-0">
-            <EditControls label={task.title} onEdit={() => setEditing(true)} onDismiss={() => dismissTask(task.id)} />
-            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${priorityColors[priority] ?? priorityColors["Low"]}`}>
-              {priority}
-            </span>
+          <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${priorityColors[priority] ?? priorityColors["Low"]}`}>
+            {priority}
           </span>
         </div>
 
@@ -84,7 +81,8 @@ export default function TaskCard({ task, onToggle }: Props) {
 
         <SourceEmailLink source={task.source_email} />
 
-        {task.due_date && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+        {task.due_date ? (
           <div className="flex items-center gap-2 mt-1">
             <p className="text-xs text-gray-400">
               Due {parseLocalDate(task.due_date).toLocaleDateString("en-US", {
@@ -102,7 +100,9 @@ export default function TaskCard({ task, onToggle }: Props) {
               </>
             )}
           </div>
-        )}
+        ) : <span />}
+        <EditControls label={task.title} onEdit={() => setEditing(true)} onDismiss={() => dismissTask(task.id)} />
+        </div>
       </div>
     </div>
   );

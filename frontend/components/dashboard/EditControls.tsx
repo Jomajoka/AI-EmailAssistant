@@ -7,7 +7,7 @@ type Props = {
 /** Small Edit / Dismiss buttons, shown on hover (always on touch screens). */
 export default function EditControls({ onEdit, onDismiss, label }: Props) {
   return (
-    <span className="flex gap-2 text-xs sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+    <span className="flex gap-3 mt-1 text-xs sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
       <button type="button" onClick={onEdit} className="text-gray-400 hover:text-gray-700" aria-label={`Edit ${label}`}>
         Edit
       </button>

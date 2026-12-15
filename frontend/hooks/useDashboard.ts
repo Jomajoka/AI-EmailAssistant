@@ -109,6 +109,11 @@ export function useDashboard() {
             pollTimer.current = setTimeout(() => poll(id), POLL_MS);
             return;
           }
+          if (current.error === "reauth_required") {
+            // Google access is gone: same as a 401 from any other request.
+            window.location.href = "/login?error=reauth_required";
+            return;
+          }
           await Promise.all([refreshData(), refreshUser()]);
           const [kind, text] = jobResultMessage(current);
           if (kind === "success") toast.success(text);

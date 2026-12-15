@@ -47,10 +47,7 @@ function MeetingItem({ meeting }: { meeting: Meeting }) {
 
           {/* Details */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-gray-800 truncate">{meeting.title}</p>
-              <EditControls label={meeting.title} onEdit={() => setEditing(true)} onDismiss={() => dismissMeeting(meeting.id)} />
-            </div>
+            <p className="text-sm font-medium text-gray-800 truncate">{meeting.title}</p>
             <p className="text-xs text-gray-400 mt-0.5">
               {formatTime(meeting.start_time)}
               {meeting.end_time ? ` → ${formatTime(meeting.end_time)}` : ""}
@@ -59,7 +56,10 @@ function MeetingItem({ meeting }: { meeting: Meeting }) {
               <p className="text-xs text-gray-400 mt-0.5 truncate">{meeting.description}</p>
             )}
             <SourceEmailLink source={meeting.source_email} />
-            <MeetingExportLinks meeting={meeting} />
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <MeetingExportLinks meeting={meeting} />
+              <EditControls label={meeting.title} onEdit={() => setEditing(true)} onDismiss={() => dismissMeeting(meeting.id)} />
+            </div>
           </div>
         </div>
   );

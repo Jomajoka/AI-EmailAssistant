@@ -84,7 +84,7 @@ export default function EmailCard({ email }: Props) {
             value={email.category ?? ""}
             onChange={(e) => editEmail(email.id, { category: e.target.value })}
             aria-label="Category"
-            className={`text-xs px-2 py-0.5 rounded-full font-medium appearance-none cursor-pointer ${categoryColors[category] ?? categoryColors["Unknown"]}`}
+            className={`text-xs px-2 py-0.5 rounded-full font-medium appearance-none cursor-pointer field-sizing-content ${categoryColors[category] ?? categoryColors["Unknown"]}`}
           >
             {!email.category && <option value="">Unknown</option>}
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
@@ -93,7 +93,7 @@ export default function EmailCard({ email }: Props) {
             value={priority}
             onChange={(e) => editEmail(email.id, { priority: e.target.value })}
             aria-label="Priority"
-            className={`text-xs px-2 py-0.5 rounded-full font-medium appearance-none cursor-pointer ${priorityColors[priority] ?? priorityColors["Low"]}`}
+            className={`text-xs px-2 py-0.5 rounded-full font-medium appearance-none cursor-pointer field-sizing-content ${priorityColors[priority] ?? priorityColors["Low"]}`}
           >
             {["High", "Medium", "Low"].map((p) => <option key={p}>{p}</option>)}
           </select>
