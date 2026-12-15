@@ -7,7 +7,6 @@ from app.database.db import get_connection
 from app.security.encryption import encrypt_value
 import os
 import json
-import tempfile
 from fastapi import Depends
 
 router = APIRouter()
