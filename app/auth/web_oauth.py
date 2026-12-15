@@ -1,27 +1,18 @@
-from google.oauth2.credentials import Credentials
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from datetime import datetime
+from app.auth.google import SCOPES, ReauthRequired, load_client_config
 from app.database.db import get_connection
 from app.security.encryption import decrypt_value, encrypt_value
-import os
-import json
-
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
-
-WEB_CLIENT_FILE = "credentials_web.json"
 
 
-def _get_google_config():
-    credentials_json = os.getenv("GOOGLE_CREDENTIALS")
-
-    if credentials_json:
-        return json.loads(credentials_json)
-
-    # fallback for local development
-    with open("credentials_web.json", "r") as f:
-        return json.load(f)
-
+def _clear_tokens(cursor, user_id):
+    cursor.execute(
+        "UPDATE users SET access_token = NULL, refresh_token = NULL, token_expiry = NULL WHERE id = %s",
+        (user_id,),
+    )
 
 
 def get_gmail_service(user_id: int):
@@ -38,17 +29,17 @@ def get_gmail_service(user_id: int):
 
     if not row:
         conn.close()
-        raise Exception("User not found")
+        raise ReauthRequired()
 
     access_token, refresh_token, token_expiry = row
     access_token = decrypt_value(access_token)
     refresh_token = decrypt_value(refresh_token)
 
-    if not access_token:
+    if not access_token or not refresh_token:
         conn.close()
-        raise Exception("User has not authenticated via Web OAuth")
+        raise ReauthRequired()
 
-    config = _get_google_config()
+    config = load_client_config()
 
     creds = Credentials(
         token=access_token,
@@ -59,10 +50,7 @@ def get_gmail_service(user_id: int):
         scopes=SCOPES,
     )
 
-    if not refresh_token:
-        conn.close()
-        raise Exception("No refresh token available. User must re-authenticate.")
-    
+
     # Handle expiry
     if token_expiry:
         # Postgres may return datetime directly
@@ -75,7 +63,18 @@ def get_gmail_service(user_id: int):
 
     # Auto refresh if expired
     if creds.expired and creds.refresh_token:
-        creds.refresh(Request())
+        try:
+            creds.refresh(Request())
+        except RefreshError as exc:
+            # invalid_grant: the user revoked access or the token expired. Anything
+            # else (e.g. invalid_client) is our misconfiguration, so keep the tokens.
+            if "invalid_grant" not in str(exc):
+                conn.close()
+                raise
+            _clear_tokens(cursor, user_id)
+            conn.commit()
+            conn.close()
+            raise ReauthRequired() from exc
 
         cursor.execute("""
             UPDATE users
@@ -94,11 +93,3 @@ def get_gmail_service(user_id: int):
     service = build("gmail", "v1", credentials=creds)
 
     return service
-
-
-def _get_client_id():
-    return _get_google_config()["web"]["client_id"]
-
-
-def _get_client_secret():
-    return _get_google_config()["web"]["client_secret"]

@@ -16,6 +16,24 @@ function isUnsafeMethod(method: string) {
   return !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
 }
 
+/** Where to send the user after a 401, from the API's {"detail": ...}. */
+export function loginRedirectFor(body: string): string {
+  let detail = "";
+  try {
+    detail = JSON.parse(body)?.detail ?? "";
+  } catch {
+    // not JSON
+  }
+  if (detail === "reauth_required") return "/login?error=reauth_required";
+  if (detail === "Session expired" || detail === "User not found") return "/login?expired=1";
+  return "/login"; // never signed in
+}
+
+function redirectToLogin(body: string) {
+  if (typeof window === "undefined" || window.location.pathname === "/login") return;
+  window.location.href = loginRedirectFor(body);
+}
+
 async function request(endpoint: string, options: RequestInit = {}) {
   const method = options.method || "GET";
   const headers = new Headers(options.headers);
@@ -33,6 +51,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
 
   if (!res.ok) {
     const text = await res.text();
+    if (res.status === 401) redirectToLogin(text);
     throw new ApiError(res.status, text || "API request failed");
   }
 

@@ -1,7 +1,20 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { login } from "@/lib/api";
+import { loginMessage } from "@/lib/loginMessages";
 import { motion } from "framer-motion";
+
+function LoginNotice() {
+  const message = loginMessage(useSearchParams());
+  if (!message) return null;
+  return (
+    <p role="alert" className="w-full text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg px-3 py-2 text-center">
+      {message}
+    </p>
+  );
+}
 
 export default function LoginPage() {
   return (
@@ -46,6 +59,11 @@ export default function LoginPage() {
             Sign in to manage your emails, meetings, and tasks
           </p>
         </motion.div>
+
+        {/* useSearchParams needs a Suspense boundary for static rendering */}
+        <Suspense fallback={null}>
+          <LoginNotice />
+        </Suspense>
 
         {/* Google login button */}
         <motion.button

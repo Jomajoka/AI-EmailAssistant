@@ -1,9 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 from app.database.db import init_db
 from app.routers.process import router as process_router
 from app.routers.data import router as data_router
+from app.auth.google import ReauthRequired
 from app.auth.routes import router as auth_router
 from app.routers.sync import router as sync_router
 from app.security.encryption import validate_encryption_config
@@ -40,6 +42,10 @@ def create_app():
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.exception_handler(ReauthRequired)
+    def reauth_required(request: Request, exc: ReauthRequired):
+        return JSONResponse(status_code=401, content={"detail": "reauth_required"})
 
     @app.get("/")
     def root():

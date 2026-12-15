@@ -1,56 +1,28 @@
-from fastapi import APIRouter, Request
-from fastapi.responses import RedirectResponse, JSONResponse
-from google_auth_oauthlib.flow import Flow
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse, RedirectResponse
 from googleapiclient.discovery import build
+
 from app.auth.dependencies import verify_csrf_token
+from app.auth.google import GMAIL_READONLY, make_flow
 from app.database.db import get_connection
 from app.security.encryption import encrypt_value
 import os
-import json
-from fastapi import Depends
 
 router = APIRouter()
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
-REDIRECT_URI = os.getenv("REDIRECT_URI")
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 
-def get_flow(state=None):
-    credentials_json = os.getenv("GOOGLE_CREDENTIALS")
-    
-    if credentials_json:
-        # Production — load from environment variable
-        credentials_dict = json.loads(credentials_json)
-        if state:
-            return Flow.from_client_config(
-                credentials_dict,
-                scopes=SCOPES,
-                state=state,
-                redirect_uri=REDIRECT_URI,
-            )
-        return Flow.from_client_config(
-            credentials_dict,
-            scopes=SCOPES,
-            redirect_uri=REDIRECT_URI,
-        )
-    else:
-        # Local development — load from file
-        if state:
-            return Flow.from_client_secrets_file(
-                "credentials_web.json",
-                scopes=SCOPES,
-                state=state,
-                redirect_uri=REDIRECT_URI,
-            )
-        return Flow.from_client_secrets_file(
-            "credentials_web.json",
-            scopes=SCOPES,
-            redirect_uri=REDIRECT_URI,
-        )
+
+def login_error(code):
+    """Send the user back to the login page with an error code it can explain."""
+    return RedirectResponse(f"{FRONTEND_URL}/login?{urlencode({'error': code})}")
+
 
 @router.get("/login")
 def login(request: Request):
-    flow = get_flow()
+    flow = make_flow()
 
     authorization_url, state = flow.authorization_url(
         access_type="offline",
@@ -63,19 +35,43 @@ def login(request: Request):
 
 
 @router.get("/auth/callback")
-def auth_callback(request: Request, code: str, state: str):
+def auth_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
     print("OAuth callback received")
-    stored_state = request.session.get("oauth_state")
+    # One use only: a replayed callback URL fails the state check.
+    stored_state = request.session.pop("oauth_state", None)
+
+    if error:
+        return login_error("access_denied" if error == "access_denied" else "oauth_failed")
 
     if not stored_state or stored_state != state:
-        return {"error": "Invalid OAuth state"}
+        return login_error("invalid_state")
 
-    flow = get_flow(state=state)
-    flow.fetch_token(code=code)
-    credentials = flow.credentials
+    if not code:
+        return login_error("oauth_failed")
 
-    service = build("gmail", "v1", credentials=credentials)
-    profile = service.users().getProfile(userId="me").execute()
+    try:
+        flow = make_flow(state=state)
+        flow.fetch_token(code=code)
+        credentials = flow.credentials
+    except Exception as exc:
+        print(f"OAuth token exchange failed: {type(exc).__name__}")
+        return login_error("oauth_failed")
+
+    granted = credentials.granted_scopes
+    if granted is not None and GMAIL_READONLY not in granted:
+        return login_error("missing_scope")
+
+    try:
+        service = build("gmail", "v1", credentials=credentials)
+        profile = service.users().getProfile(userId="me").execute()
+    except Exception as exc:
+        print(f"Gmail profile lookup failed: {type(exc).__name__}")
+        return login_error("oauth_failed")
 
     email = profile["emailAddress"]
     google_id = email
