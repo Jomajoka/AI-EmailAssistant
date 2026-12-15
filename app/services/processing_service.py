@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 
 from app.database.db import (
     get_connection,
@@ -7,36 +7,11 @@ from app.database.db import (
     insert_task,
     mark_email_processed,
 )
-from app.services.agent_service import extract_email_intelligence
-
-
-def _has_title(item):
-    title = item.get("title")
-    return isinstance(title, str) and title.strip() != ""
-
-
-def _is_iso_date(value):
-    if not isinstance(value, str):
-        return False
-    try:
-        date.fromisoformat(value)
-    except ValueError:
-        return False
-    return len(value) == 10  # fromisoformat also accepts e.g. "20261220"
-
-
-def _valid_tasks(tasks):
-    return [t for t in tasks if isinstance(t, dict) and _has_title(t)]
-
-
-def _valid_meetings(meetings):
-    # meetings.meeting_date is NOT NULL, and a meeting without a usable date
-    # can't be shown on the calendar, so drop it rather than fail the email.
-    return [
-        m
-        for m in meetings
-        if isinstance(m, dict) and _has_title(m) and _is_iso_date(m.get("meeting_date"))
-    ]
+from app.services.agent_service import (
+    clean_meetings,
+    clean_tasks,
+    extract_email_intelligence,
+)
 
 
 def _save_result(email_id, result):
@@ -59,11 +34,13 @@ def _save_result(email_id, result):
             email_id
         ))
 
-        for task in _valid_tasks(result["tasks"]):
+        # Already cleaned by validate_output; repeated here because the NOT NULL
+        # columns would otherwise abort this email's transaction.
+        for task in clean_tasks(result["tasks"]):
             task["source_email_id"] = email_id
             insert_task(cursor, task)
 
-        for meeting in _valid_meetings(result["meetings"]):
+        for meeting in clean_meetings(result["meetings"]):
             meeting["source_email_id"] = email_id
             insert_meeting(cursor, meeting)
 
