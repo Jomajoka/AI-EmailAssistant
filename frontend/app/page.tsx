@@ -8,13 +8,15 @@ import TaskList from "@/components/dashboard/TaskList";
 import ActionBar from "@/components/dashboard/ActionBar";
 import MeetingCalendar from "@/components/dashboard/MeetingCalendar";
 import ProfileButton from "@/components/dashboard/ProfileButton";
+import TodayStrip from "@/components/dashboard/TodayStrip";
+import FirstRun from "@/components/dashboard/FirstRun";
 import { GmailAccountContext } from "@/lib/gmail";
 
 
 type MeetingView = "list" | "calendar";
 
 export default function Dashboard() {
-  const { user, emails, meetings, tasks, job, checkingAuth, handleSyncProcess, handleToggleTask } = useDashboard();
+  const { user, emails, meetings, tasks, job, checkingAuth, dataLoaded, handleSyncProcess, handleToggleTask } = useDashboard();
   const [meetingView, setMeetingView] = useState<MeetingView>("list");
 
   if (checkingAuth) {
@@ -25,12 +27,14 @@ export default function Dashboard() {
     );
   }
 
+  const firstRun = dataLoaded && emails.length === 0 && !user?.last_sync_time;
+
   return (
     <GmailAccountContext.Provider value={user?.email}>
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
 
     {/* Header */}
-    <div className="flex items-center justify-between mb-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
       <h1 className="text-xl font-semibold text-gray-800">Intelligence Dashboard</h1>
       <div className="flex items-center gap-3">
         <ActionBar job={job} onSyncProcess={handleSyncProcess} />
@@ -38,21 +42,25 @@ export default function Dashboard() {
       </div>
     </div>
 
-      {/* Main grid */}
-      <div className="grid grid-cols-3 gap-6">
+      {firstRun && <FirstRun onSyncProcess={handleSyncProcess} running={job !== null} />}
 
-      {/* Left — Emails (2/3 width) */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 col-span-2 flex flex-col">
+      <TodayStrip tasks={tasks} meetings={meetings} emails={emails} />
+
+      {/* Main grid: stacked on small screens, emails 2/3 + side column from lg */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+      {/* Emails */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5 lg:col-span-2 flex flex-col min-w-0">
         <h2 className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-4">
           Emails
         </h2>
-        <div className="overflow-y-auto max-h-[600px] pr-1">
+        <div className="lg:overflow-y-auto lg:max-h-[600px] pr-1">
           <EmailList emails={emails} />
         </div>
       </div>
 
-      {/* Right column */}
-      <div className="col-span-1 flex flex-col gap-6">
+      {/* Side column */}
+      <div className="lg:col-span-1 flex flex-col gap-6 min-w-0">
 
       {/* Meetings */}
       <div className="bg-white rounded-xl border border-gray-200 p-5 flex flex-col">
