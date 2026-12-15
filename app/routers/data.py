@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -15,6 +16,15 @@ class TaskStatusUpdate(BaseModel):
     status: Literal["pending", "completed"]
 
 router = APIRouter()
+
+
+def utc_iso(value):
+    """Timestamps are stored as naive UTC; mark them so browsers don't read them as local time."""
+    if not isinstance(value, datetime):
+        return value
+    if value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value.isoformat(timespec="seconds") + "Z"
 
 
 @router.get("/tasks")
@@ -82,8 +92,8 @@ def get_me(request: Request, user_id: int = Depends(get_current_user)):
     return {
         "user_id": user_id,
         "email": row[0],
-        "created_at": row[1],
-        "last_sync_time": row[2],
+        "created_at": utc_iso(row[1]),
+        "last_sync_time": utc_iso(row[2]),
         "csrf_token": get_or_create_csrf_token(request)
     }
 
@@ -95,7 +105,7 @@ def get_emails(user_id: int = Depends(get_current_user)):
         {
             "sender": e[0],
             "subject": e[1],
-            "received_at": e[2],
+            "received_at": utc_iso(e[2]),
             "summary": e[3],
             "category": e[4],
             "priority": e[5],
