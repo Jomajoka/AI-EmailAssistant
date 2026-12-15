@@ -1,9 +1,10 @@
 name: CI
 
+# Every push, on every branch (PR branches live in this repo, so no separate
+# pull_request trigger is needed; it would only run everything twice).
 on:
   push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   backend:
