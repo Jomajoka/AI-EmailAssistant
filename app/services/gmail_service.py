@@ -105,56 +105,59 @@ def get_received_at(message, date_header):
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def fetch_recent_emails(service, max_results=5, query=None):
-    
-    default_query = "in:inbox -category:promotions -category:social"
-    
-    combined_query = f"{default_query} {query}" if query else default_query  
+DEFAULT_QUERY = "in:inbox -category:promotions -category:social"
 
-    list_kwargs = {
-        "userId": "me",
-        "maxResults": max_results,
-        "q": combined_query  
-    }
-    results = service.users().messages().list(**list_kwargs).execute()  
-    messages = results.get('messages', [])
 
-    email_list = []
+def list_message_ids(service, query=None, limit=2000):
+    """Ids of matching messages, newest first (Gmail's order), following nextPageToken."""
+    combined_query = f"{DEFAULT_QUERY} {query}" if query else DEFAULT_QUERY
+    ids = []
+    page_token = None
 
-    for msg in messages:
-        message = service.users().messages().get(
-            userId='me',
-            id=msg['id'],
-            format='full'
-        ).execute()
+    while len(ids) < limit:
+        list_kwargs = {
+            "userId": "me",
+            "q": combined_query,
+            "maxResults": min(500, limit - len(ids)),  # 500 is Gmail's maximum
+        }
+        if page_token:
+            list_kwargs["pageToken"] = page_token
+        results = service.users().messages().list(**list_kwargs).execute()
+        ids.extend(m["id"] for m in results.get("messages", []))
+        page_token = results.get("nextPageToken")
+        if not page_token:
+            break
 
-        headers = message['payload']['headers']
+    return ids[:limit]
 
-        subject = sender = date = None
 
-        for header in headers:
-            if header['name'] == 'Subject':
-                subject = header['value']
-            if header['name'] == 'From':
-                sender = header['value']
-            if header['name'] == 'Date':
-                date = header['value']
+def get_email(service, message_id):
+    message = service.users().messages().get(
+        userId='me',
+        id=message_id,
+        format='full'
+    ).execute()
 
-        iso_date = get_received_at(message, date)
-        body = get_body(message['payload'])
+    headers = message['payload']['headers']
 
-        email_data = {
-        "gmail_message_id": msg['id'],
+    subject = sender = date = None
+
+    for header in headers:
+        if header['name'] == 'Subject':
+            subject = header['value']
+        if header['name'] == 'From':
+            sender = header['value']
+        if header['name'] == 'Date':
+            date = header['value']
+
+    return {
+        "gmail_message_id": message_id,
         "thread_id": message.get('threadId'),
         "sender": sender,
         "subject": subject,
-        "body": body,
+        "body": get_body(message['payload']),
         "snippet": message.get('snippet'),
-        "received_at": iso_date,
+        "received_at": get_received_at(message, date),
         "has_attachment": True if 'parts' in message['payload'] else False,
         "labels": str(message.get('labelIds'))
-        }
-
-        email_list.append(email_data)
-
-    return email_list
+    }

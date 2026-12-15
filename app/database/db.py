@@ -183,6 +183,24 @@ def get_last_sync(user_id):
     return result[0] if result else None
 
 
+def get_stored_message_ids(user_id, gmail_message_ids):
+    """The subset of gmail_message_ids already stored for this user."""
+    if not gmail_message_ids:
+        return set()
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+        SELECT gmail_message_id
+        FROM emails
+        WHERE user_id = %s AND gmail_message_id = ANY(%s)
+        """, (user_id, list(gmail_message_ids)))
+        return {row[0] for row in cursor.fetchall()}
+    finally:
+        conn.close()
+
+
 def update_last_sync(cursor, user_id, timestamp):
     cursor.execute("""
     UPDATE users

@@ -6,11 +6,18 @@ from app.database.db import (
     get_connection,
     insert_email,
     get_last_sync,
+    get_stored_message_ids,
     update_last_sync
 )
-from app.services.gmail_service import fetch_recent_emails
+from app.services.gmail_service import get_email, list_message_ids
 
 router = APIRouter()
+
+# Full messages fetched per sync. Anything beyond this is fetched by the next sync.
+SYNC_MAX_MESSAGES = 200
+# Message ids listed per sync. If more match (e.g. a very busy first week),
+# only the newest SYNC_MAX_LISTED are ever imported.
+SYNC_MAX_LISTED = 2000
 
 
 @router.post("/sync")
@@ -30,14 +37,27 @@ def sync_emails(
             if isinstance(last_sync, str)
             else last_sync
         )
+        # Stored as a naive UTC timestamp; without this .timestamp() reads it as local time.
+        if last_sync_dt.tzinfo is None:
+            last_sync_dt = last_sync_dt.replace(tzinfo=timezone.utc)
 
         unix_timestamp = int(last_sync_dt.timestamp()) - 60
         query = f"after:{unix_timestamp}"
     else:
         query = "newer_than:7d"
 
-    # -------- Fetch emails --------
-    emails = fetch_recent_emails(service, max_results=20, query=query)
+    # -------- Fetch emails, oldest first --------
+    # Gmail lists newest first. Fetching the oldest new messages first means that
+    # when the cap is hit, everything left over is newer than last_sync_time below,
+    # so the next sync picks it up.
+    listed_ids = list_message_ids(service, query=query, limit=SYNC_MAX_LISTED)
+    stored_ids = get_stored_message_ids(user_id, listed_ids)
+    new_ids = [i for i in reversed(listed_ids) if i not in stored_ids]
+
+    batch_ids = new_ids[:SYNC_MAX_MESSAGES]
+    more_available = len(new_ids) > len(batch_ids)
+
+    emails = [get_email(service, message_id) for message_id in batch_ids]
     print(f"Emails fetched for user_id={user_id}: {len(emails)}")
 
     conn = get_connection()
@@ -54,7 +74,7 @@ def sync_emails(
             if cursor.rowcount > 0:
                 new_count += 1
 
-        # -------- Update last sync (ALWAYS move forward) --------
+        # -------- Update last sync --------
         now_dt = datetime.now(timezone.utc)
 
         if emails:
@@ -62,8 +82,8 @@ def sync_emails(
             latest_dt = datetime.strptime(latest_timestamp, "%Y-%m-%d %H:%M:%S")
             latest_dt = latest_dt.replace(tzinfo=timezone.utc)
 
-            # choose the later one (safe)
-            new_sync_dt = max(latest_dt, now_dt)
+            # If messages were left over, only move up to what was fetched.
+            new_sync_dt = latest_dt if more_available else max(latest_dt, now_dt)
         else:
             new_sync_dt = now_dt
 
@@ -81,5 +101,6 @@ def sync_emails(
 
     return {
         "message": "Sync completed",
-        "new_emails_fetched": new_count
+        "new_emails_fetched": new_count,
+        "more_available": more_available
     }

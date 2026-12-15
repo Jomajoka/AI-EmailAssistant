@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.gmail_service import fetch_recent_emails, get_body
+from app.services.gmail_service import get_body, get_email
 from tests.fake_gmail import FakeGmailService, message, multipart, text_part
 
 # ---------- get_body ----------
@@ -86,7 +86,7 @@ def test_no_text_parts_returns_empty_string():
 
 
 def _fetch_one(msg):
-    return fetch_recent_emails(FakeGmailService([msg]), max_results=10)[0]
+    return get_email(FakeGmailService([msg]), msg["id"])
 
 
 def test_received_at_uses_internal_date():
