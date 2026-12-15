@@ -1,4 +1,4 @@
-import type { ProcessResult, SyncResult } from "@/types";
+import type { Job, ProcessResult, SyncResult } from "@/types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 let csrfToken: string | null = null;
@@ -96,6 +96,12 @@ export const getMeetings = () => request("/meetings");
 
 // Sync
 export const syncEmails = (): Promise<SyncResult> => request("/sync", { method: "POST" });
+
+// Sync & Process as a background job
+export const startSyncProcess = (): Promise<Job> =>
+  request("/jobs/sync-process", { method: "POST" });
+export const getJob = (id: number): Promise<Job> => request(`/jobs/${id}`);
+export const getActiveJob = (): Promise<Job | null> => request("/jobs/active");
 
 // Process
 export const processEmails = (): Promise<ProcessResult> => request("/process", { method: "POST" });

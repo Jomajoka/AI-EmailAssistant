@@ -3,14 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { deleteAccount, logout } from "@/lib/api";
 import toast from "react-hot-toast";
-
-type User = {
-  user_id: number;
-  email: string;
-  created_at: string;
-  last_sync_time: string;
-  csrf_token: string;
-};
+import type { User } from "@/types";
 
 type Props = {
   user: User | null;

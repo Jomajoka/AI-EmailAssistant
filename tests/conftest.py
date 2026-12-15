@@ -37,7 +37,7 @@ def db(monkeypatch):
     conn = get_connection()
     try:
         conn.cursor().execute(
-            "TRUNCATE users, emails, tasks, meetings RESTART IDENTITY CASCADE"
+            "TRUNCATE users, emails, tasks, meetings, jobs RESTART IDENTITY CASCADE"
         )
         conn.commit()
     finally:
@@ -89,4 +89,6 @@ def session_cookie(data):
 
 def log_in(client, user_id, **extra):
     """Give client a signed-in session; unsafe requests need headers={"X-CSRF-Token": CSRF}."""
+    # Drop cookies the server set earlier; otherwise two "session" cookies coexist.
+    client.cookies.clear()
     client.cookies.set("session", session_cookie({"user_id": user_id, "csrf_token": CSRF, **extra}))

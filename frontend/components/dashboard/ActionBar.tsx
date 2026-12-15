@@ -1,26 +1,21 @@
+import { progressLabel } from "@/lib/jobs";
+import type { Job } from "@/types";
+
 type Props = {
-  loading: boolean;
-  onSync: () => void;
-  onProcess: () => void;
+  job: Job | null;
+  onSyncProcess: () => void;
 };
 
-export default function ActionBar({ loading, onSync, onProcess }: Props) {
+export default function ActionBar({ job, onSyncProcess }: Props) {
+  const running = job !== null;
   return (
-    <div className="flex gap-2">
-      <button
-        onClick={onSync}
-        disabled={loading}
-        className="text-sm px-4 py-2 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-all"
-      >
-        {loading ? "Syncing..." : "↻ Sync"}
-      </button>
-      <button
-        onClick={onProcess}
-        disabled={loading}
-        className="text-sm px-4 py-2 rounded-lg bg-gray-800 text-white hover:bg-gray-700 disabled:opacity-50 transition-all"
-      >
-        {loading ? "Processing..." : " Process"}
-      </button>
-    </div>
+    <button
+      onClick={onSyncProcess}
+      disabled={running}
+      aria-live="polite"
+      className="text-sm px-4 py-2 rounded-lg bg-gray-800 text-white hover:bg-gray-700 disabled:opacity-70 transition-all min-w-36"
+    >
+      {running ? progressLabel(job.progress) : "↻ Sync & Process"}
+    </button>
   );
 }

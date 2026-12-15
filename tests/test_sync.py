@@ -6,6 +6,7 @@ import pytest
 
 from app.database.db import get_connection
 from app.routers import sync
+from app.services import sync_service
 from tests.fake_gmail import FakeGmailService, message, text_part
 
 BASE = 1765789200  # 2025-12-15 09:00:00 UTC
@@ -42,7 +43,7 @@ def user_id(db):
 @pytest.fixture
 def gmail(monkeypatch):
     holder = {}
-    monkeypatch.setattr(sync, "get_gmail_service", lambda user_id: holder["service"])
+    monkeypatch.setattr(sync_service, "get_gmail_service", lambda user_id: holder["service"])
 
     def use(messages, page_size=100):
         holder["service"] = FakeGmailService(messages, page_size=page_size)
@@ -67,7 +68,7 @@ def test_follows_next_page_token(user_id, gmail):
 
 
 def test_cap_fetches_oldest_first_and_next_sync_resumes(user_id, gmail, monkeypatch):
-    monkeypatch.setattr(sync, "SYNC_MAX_MESSAGES", 10)
+    monkeypatch.setattr(sync_service, "SYNC_MAX_MESSAGES", 10)
     gmail(_messages(25), page_size=7)
 
     first = sync.sync_emails(user_id=user_id, _csrf=None)

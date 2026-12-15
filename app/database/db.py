@@ -93,6 +93,25 @@ def init_db():
         ADD COLUMN IF NOT EXISTS last_error TEXT
     """)
 
+    # Background Sync & Process runs. The partial unique index allows one
+    # queued/running job per user, so concurrent starts can't create two.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS jobs (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'queued',
+        progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+        error TEXT,
+        created_at TIMESTAMP NOT NULL DEFAULT (now() AT TIME ZONE 'utc'),
+        updated_at TIMESTAMP NOT NULL DEFAULT (now() AT TIME ZONE 'utc')
+    )
+    """)
+    cursor.execute("""
+    CREATE UNIQUE INDEX IF NOT EXISTS jobs_one_active_per_user
+    ON jobs (user_id) WHERE status IN ('queued', 'running')
+    """)
+
     conn.commit()
     conn.close()
 
@@ -204,6 +223,7 @@ def delete_user_data(user_id):
         DELETE FROM meetings WHERE source_email_id IN (SELECT id FROM emails WHERE user_id = %s)
         """, (user_id,))
         cursor.execute("DELETE FROM emails WHERE user_id = %s", (user_id,))
+        cursor.execute("DELETE FROM jobs WHERE user_id = %s", (user_id,))
         cursor.execute("DELETE FROM users WHERE id = %s", (user_id,))
         conn.commit()
     except Exception:

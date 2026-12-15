@@ -1,3 +1,11 @@
+type User = {
+  user_id: number;
+  email: string;
+  created_at: string;
+  last_sync_time: string | null;
+  csrf_token: string;
+};
+
 type Email = {
   sender: string;
   subject: string;
@@ -35,4 +43,21 @@ type ProcessResult = {
   gave_up: number;
 };
 
-export type { Email, Meeting, Task, SyncResult, ProcessResult };
+type JobProgress = {
+  stage?: "syncing" | "processing" | "done";
+  fetched?: number;
+  processed?: number;
+  failed?: number;
+  total?: number;
+  remaining?: number;
+};
+
+type Job = {
+  id: number;
+  kind: string;
+  status: "queued" | "running" | "succeeded" | "failed";
+  progress: JobProgress;
+  error: string | null;
+};
+
+export type { User, Email, Meeting, Task, SyncResult, ProcessResult, Job, JobProgress };

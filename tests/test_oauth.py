@@ -51,6 +51,7 @@ def oauth(monkeypatch):
 
 
 def callback(client, query, oauth_state="s1"):
+    client.cookies.clear()
     client.cookies.set("session", session_cookie({"oauth_state": oauth_state}))
     return client.get(f"/auth/callback?{query}", follow_redirects=False)
 

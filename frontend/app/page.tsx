@@ -13,7 +13,7 @@ import ProfileButton from "@/components/dashboard/ProfileButton";
 type MeetingView = "list" | "calendar";
 
 export default function Dashboard() {
-  const { user, emails, meetings, tasks, loading, checkingAuth, handleSync, handleProcess, handleToggleTask } = useDashboard();
+  const { user, emails, meetings, tasks, job, checkingAuth, handleSyncProcess, handleToggleTask } = useDashboard();
   const [meetingView, setMeetingView] = useState<MeetingView>("list");
 
   if (checkingAuth) {
@@ -31,7 +31,7 @@ export default function Dashboard() {
     <div className="flex items-center justify-between mb-6">
       <h1 className="text-xl font-semibold text-gray-800">Intelligence Dashboard</h1>
       <div className="flex items-center gap-3">
-        <ActionBar loading={loading} onSync={handleSync} onProcess={handleProcess} />
+        <ActionBar job={job} onSyncProcess={handleSyncProcess} />
         <ProfileButton user={user} />
       </div>
     </div>

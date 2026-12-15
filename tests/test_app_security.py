@@ -58,6 +58,7 @@ def test_logout_ends_the_users_other_sessions(client):
 
     assert client.post("/logout", headers={"X-CSRF-Token": CSRF}).status_code == 200
 
+    client.cookies.clear()
     client.cookies.set("session", other_device)
     assert client.get("/me").status_code == 401
 

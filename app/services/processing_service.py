@@ -78,7 +78,7 @@ def _save_result(email_id, result):
         conn.close()
 
 
-def process_unprocessed_emails(user_id):
+def process_unprocessed_emails(user_id, on_progress=None):
     """
     Run LLM extraction on up to PROCESS_BATCH_SIZE unprocessed emails, oldest
     first, and store the results.
@@ -86,6 +86,8 @@ def process_unprocessed_emails(user_id):
     Each email is saved in its own transaction, so one failure doesn't undo
     the others. No database connection is held during the LLM call. Failures
     are counted per email, and emails that reach MAX_PROCESS_ATTEMPTS are skipped.
+
+    on_progress(processed, failed), if given, is called after each email.
 
     Raises ProcessingAlreadyRunning if another run for this user holds the lock.
     Returns {"processed", "failed", "remaining", "gave_up"}.
@@ -98,12 +100,12 @@ def process_unprocessed_emails(user_id):
             raise ProcessingAlreadyRunning()
 
         # The lock is released when lock_conn closes.
-        return _process_batch(user_id)
+        return _process_batch(user_id, on_progress)
     finally:
         lock_conn.close()
 
 
-def _process_batch(user_id):
+def _process_batch(user_id, on_progress=None):
     emails = get_unprocessed_emails(user_id, MAX_PROCESS_ATTEMPTS, PROCESS_BATCH_SIZE)
 
     processed_count = 0
@@ -126,6 +128,9 @@ def _process_batch(user_id):
             failed_count += 1
             print(f"Failed to process email ID {email_id}: {type(exc).__name__}")
             record_processing_failure(email_id, _error_text(exc))
+
+        if on_progress:
+            on_progress(processed_count, failed_count)
 
     remaining, gave_up = count_unprocessed_emails(user_id, MAX_PROCESS_ATTEMPTS)
     print(f"{processed_count} emails analyzed, {failed_count} failed, {remaining} remaining.")
