@@ -1,5 +1,16 @@
+import type { ProcessResult, SyncResult } from "@/types";
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 let csrfToken: string | null = null;
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function isUnsafeMethod(method: string) {
   return !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
@@ -22,7 +33,7 @@ async function request(endpoint: string, options: RequestInit = {}) {
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || "API request failed");
+    throw new ApiError(res.status, text || "API request failed");
   }
 
   return res.json();
@@ -58,10 +69,10 @@ export const getTasks = () => request("/tasks");
 export const getMeetings = () => request("/meetings");
 
 // Sync
-export const syncEmails = () => request("/sync", { method: "POST" });
+export const syncEmails = (): Promise<SyncResult> => request("/sync", { method: "POST" });
 
 // Process
-export const processEmails = () => request("/process", { method: "POST" });
+export const processEmails = (): Promise<ProcessResult> => request("/process", { method: "POST" });
 
 // Current user
 export const getMe = async () => {

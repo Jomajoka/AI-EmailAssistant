@@ -1,9 +1,21 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getEmails, syncEmails, processEmails, getMe, getMeetings, getTasks } from "@/lib/api";
-import type { Email, Meeting, Task } from "@/types";
+import { ApiError, getEmails, syncEmails, processEmails, getMe, getMeetings, getTasks } from "@/lib/api";
+import type { Email, Meeting, ProcessResult, SyncResult, Task } from "@/types";
 import { updateTaskStatus } from "@/lib/api";
 import toast from "react-hot-toast";
+
+function syncMessage({ new_emails_fetched, more_available }: SyncResult) {
+  const fetched = `${new_emails_fetched} new email${new_emails_fetched === 1 ? "" : "s"}`;
+  return more_available ? `${fetched} — more waiting, sync again` : `Synced: ${fetched}`;
+}
+
+function processMessage({ processed, failed, remaining }: ProcessResult) {
+  const parts = [`Analysed ${processed} email${processed === 1 ? "" : "s"}`];
+  if (failed) parts.push(`${failed} failed`);
+  if (remaining) parts.push(`${remaining} left, process again`);
+  return parts.join(" · ");
+}
 
 type User = {
   user_id: number;
@@ -61,11 +73,11 @@ export function useDashboard() {
     const handleSync = async () => {
     setLoading(true);
     try {
-        await syncEmails();
+        const result = await syncEmails();
         await fetchEmails();
         await fetchTasks();
         await fetchMeetings();
-        toast.success("Emails synced successfully");
+        toast.success(syncMessage(result));
     } catch (err) {
         console.error(err);
         toast.error("Sync failed, please try again");
@@ -77,14 +89,16 @@ export function useDashboard() {
     const handleProcess = async () => {
     setLoading(true);
     try {
-        await processEmails();
+        const result = await processEmails();
         await fetchEmails();
         await fetchTasks();
         await fetchMeetings();
-        toast.success("Emails processed successfully");
+        if (result.failed && !result.processed) toast.error(processMessage(result));
+        else toast.success(processMessage(result));
     } catch (err) {
         console.error(err);
-        toast.error("Processing failed, please try again");
+        if (err instanceof ApiError && err.status === 409) toast("Processing is already running");
+        else toast.error("Processing failed, please try again");
     } finally {
         setLoading(false);
     }

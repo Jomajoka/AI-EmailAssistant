@@ -2,6 +2,7 @@ import pytest
 
 from app.database.db import get_connection, insert_email
 from app.services import processing_service
+from app.services.agent_service import LLMBadOutput
 
 
 def _result(summary, tasks=(), meetings=()):
@@ -119,3 +120,60 @@ def test_meeting_with_unusable_date_is_dropped(db, fake_llm, bad_date):
 
     assert _rows("SELECT count(*) FROM meetings") == [(0,)]
     assert _rows("SELECT processed FROM emails") == [(True,)]
+
+
+# ---------- failure tracking, batch size, locking ----------
+
+
+def test_failure_is_recorded_and_retried_until_the_limit(db, fake_llm):
+    user_id = _seed(["one"])
+    fake_llm["one"] = LLMBadOutput("LLM did not return valid JSON.")
+
+    for _ in range(processing_service.MAX_PROCESS_ATTEMPTS):
+        stats = processing_service.process_unprocessed_emails(user_id)
+        assert stats["failed"] == 1
+
+    assert _rows("SELECT process_attempts, last_error FROM emails") == [
+        (3, "LLMBadOutput: LLM did not return valid JSON."),
+    ]
+    stats = processing_service.process_unprocessed_emails(user_id)
+    assert stats == {"processed": 0, "failed": 0, "remaining": 0, "gave_up": 1}
+
+
+def test_error_details_from_other_exceptions_are_not_stored(db, fake_llm):
+    # e.g. psycopg2 messages can contain row values, i.e. decrypted email content
+    user_id = _seed(["one"])
+    fake_llm["one"] = ValueError("secret email text")
+
+    processing_service.process_unprocessed_emails(user_id)
+
+    assert _rows("SELECT last_error FROM emails") == [("ValueError",)]
+
+
+def test_batch_size_processes_oldest_first(db, fake_llm, monkeypatch):
+    monkeypatch.setattr(processing_service, "PROCESS_BATCH_SIZE", 2)
+    user_id = _seed(["one", "two", "three"])  # received 1st, 2nd, 3rd of Dec
+    for subject in ("one", "two", "three"):
+        fake_llm[subject] = _result(subject)
+
+    stats = processing_service.process_unprocessed_emails(user_id)
+
+    assert stats == {"processed": 2, "failed": 0, "remaining": 1, "gave_up": 0}
+    assert _rows("SELECT summary FROM emails WHERE processed ORDER BY id") == [("one",), ("two",)]
+
+
+def test_second_concurrent_run_is_refused(db, fake_llm):
+    user_id = _seed(["one"])
+    fake_llm["one"] = _result("s1")
+
+    holder = get_connection()
+    try:
+        holder.cursor().execute(
+            "SELECT pg_advisory_lock(%s, %s)", (processing_service.PROCESS_LOCK_CLASS, user_id)
+        )
+        with pytest.raises(processing_service.ProcessingAlreadyRunning):
+            processing_service.process_unprocessed_emails(user_id)
+    finally:
+        holder.close()
+
+    assert processing_service.process_unprocessed_emails(user_id)["processed"] == 1

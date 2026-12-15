@@ -82,6 +82,13 @@ def init_db():
     )
     """)
 
+    # Added after the tables were first created; IF NOT EXISTS keeps this idempotent.
+    cursor.execute("""
+    ALTER TABLE emails
+        ADD COLUMN IF NOT EXISTS process_attempts INTEGER NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS last_error TEXT
+    """)
+
     conn.commit()
     conn.close()
 
@@ -209,15 +216,18 @@ def update_last_sync(cursor, user_id, timestamp):
     """, (timestamp, user_id))
 
 
-def get_unprocessed_emails(user_id):
+def get_unprocessed_emails(user_id, max_attempts, limit):
+    """Up to `limit` unprocessed emails that haven't failed `max_attempts` times, oldest first."""
     conn = get_connection()
     cursor = conn.cursor()
 
     cursor.execute("""
     SELECT id, subject, body, received_at, sender
     FROM emails
-    WHERE processed = FALSE AND user_id = %s
-    """, (user_id,))
+    WHERE processed = FALSE AND user_id = %s AND process_attempts < %s
+    ORDER BY received_at ASC, id ASC
+    LIMIT %s
+    """, (user_id, max_attempts, limit))
 
     rows = cursor.fetchall()
     conn.close()
@@ -233,10 +243,40 @@ def get_unprocessed_emails(user_id):
     ]
 
 
+def count_unprocessed_emails(user_id, max_attempts):
+    """(still to process, given up on after max_attempts failures)"""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+        SELECT
+            count(*) FILTER (WHERE process_attempts < %s),
+            count(*) FILTER (WHERE process_attempts >= %s)
+        FROM emails
+        WHERE processed = FALSE AND user_id = %s
+        """, (max_attempts, max_attempts, user_id))
+        return cursor.fetchone()
+    finally:
+        conn.close()
+
+
+def record_processing_failure(email_id, error):
+    conn = get_connection()
+    try:
+        conn.cursor().execute("""
+        UPDATE emails
+        SET process_attempts = process_attempts + 1, last_error = %s
+        WHERE id = %s
+        """, (error, email_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def mark_email_processed(cursor, email_id):
     cursor.execute("""
     UPDATE emails
-    SET processed = TRUE
+    SET processed = TRUE, last_error = NULL
     WHERE id = %s
     """, (email_id,))
 

@@ -23,4 +23,16 @@ type Task = {
   priority?: string;
   status?: string;
 };
-export type { Email, Meeting, Task };
+type SyncResult = {
+  new_emails_fetched: number;
+  more_available: boolean;
+};
+
+type ProcessResult = {
+  processed: number;
+  failed: number;
+  remaining: number;
+  gave_up: number;
+};
+
+export type { Email, Meeting, Task, SyncResult, ProcessResult };
