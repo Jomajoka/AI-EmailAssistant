@@ -23,17 +23,21 @@ def get_current_user(request: Request) -> int:
     if not user_id:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
-    # Verify user still exists
+    # Verify user still exists, and that this session hasn't been logged out.
     conn = get_connection()
     cursor = conn.cursor()
 
-    cursor.execute("SELECT id FROM users WHERE id = %s", (user_id,))
+    cursor.execute("SELECT session_version FROM users WHERE id = %s", (user_id,))
     row = cursor.fetchone()
 
     conn.close()
 
     if not row:
         raise HTTPException(status_code=401, detail="User not found")
+
+    # Sessions created before session_version existed have no key: treat as 0.
+    if request.session.get("session_version", 0) != row[0]:
+        raise HTTPException(status_code=401, detail="Session expired")
 
     return user_id
 

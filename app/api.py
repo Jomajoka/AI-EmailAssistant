@@ -7,30 +7,35 @@ from app.routers.data import router as data_router
 from app.auth.routes import router as auth_router
 from app.routers.sync import router as sync_router
 from app.security.encryption import validate_encryption_config
+from app.config import (
+    SESSION_MAX_AGE_SECONDS,
+    cors_origins,
+    is_production,
+    validate_app_config,
+)
 import os
 
 def create_app():
+    validate_app_config()
     validate_encryption_config()
     init_db()
 
     app = FastAPI()
 
-    is_production = os.getenv("ENVIRONMENT") == "production"
+    production = is_production()
 
     app.add_middleware(
         SessionMiddleware,
         secret_key=os.getenv("SECRET_KEY"),
-        same_site="none" if is_production else "lax",
-        https_only=is_production,
-        max_age=3600
+        same_site="none" if production else "lax",
+        https_only=production,
+        # The cookie is re-sent on every response, so this is an idle timeout.
+        max_age=SESSION_MAX_AGE_SECONDS
     )
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:3000",
-            os.getenv("FRONTEND_URL", "")
-        ],
+        allow_origins=cors_origins(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

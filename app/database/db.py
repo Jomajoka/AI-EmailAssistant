@@ -84,6 +84,10 @@ def init_db():
 
     # Added after the tables were first created; IF NOT EXISTS keeps this idempotent.
     cursor.execute("""
+    ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0
+    """)
+    cursor.execute("""
     ALTER TABLE emails
         ADD COLUMN IF NOT EXISTS process_attempts INTEGER NOT NULL DEFAULT 0,
         ADD COLUMN IF NOT EXISTS last_error TEXT

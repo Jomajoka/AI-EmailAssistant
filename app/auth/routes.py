@@ -109,18 +109,36 @@ def auth_callback(request: Request, code: str, state: str):
     conn.commit()
 
     cursor.execute(
-        "SELECT id FROM users WHERE email_address = %s",
+        "SELECT id, session_version FROM users WHERE email_address = %s",
         (email,)
     )
 
-    user_id = cursor.fetchone()[0]
+    user_id, session_version = cursor.fetchone()
     conn.close()
 
+    request.session.clear()
     request.session["user_id"] = user_id
+    request.session["session_version"] = session_version
     return RedirectResponse(FRONTEND_URL)
 
 
 @router.post("/logout")
 def logout(request: Request, _csrf: None = Depends(verify_csrf_token)):
+    """Log out this user on every device.
+
+    Sessions are signed cookies, so the only way to invalidate copies elsewhere
+    (including a stolen one) is to bump the version they were issued with.
+    """
+    user_id = request.session.get("user_id")
+    if user_id:
+        conn = get_connection()
+        try:
+            conn.cursor().execute(
+                "UPDATE users SET session_version = session_version + 1 WHERE id = %s",
+                (user_id,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
     request.session.clear()
     return JSONResponse({"message": "Logged out successfully"})
