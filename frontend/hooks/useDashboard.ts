@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
+  ApiError,
   EMAIL_PAGE_SIZE,
+  dismissMeeting,
+  dismissTask,
+  editEmail,
+  editMeeting,
+  editTask,
+  reprocessEmail,
   getActiveJob,
   getEmails,
   getJob,
@@ -12,6 +19,7 @@ import {
   startSyncProcess,
   updateTaskStatus,
 } from "@/lib/api";
+import type { Corrections } from "@/lib/corrections";
 import { isActive, jobResultMessage } from "@/lib/jobs";
 import type { Email, EmailFilters, Job, Meeting, Task, User } from "@/types";
 
@@ -125,6 +133,31 @@ export function useDashboard() {
     }
   };
 
+  // Run a correction, reload the dashboard, and report. Returns success.
+  const correct = async (action: () => Promise<unknown>, success: string): Promise<boolean> => {
+    try {
+      await action();
+      await refreshData();
+      toast.success(success);
+      return true;
+    } catch (err) {
+      console.error(err);
+      if (err instanceof ApiError && err.status === 409) toast("Wait for Sync & Process to finish");
+      else if (err instanceof ApiError && err.status === 422) toast.error("Please check the values you entered");
+      else toast.error("That didn't work, please try again");
+      return false;
+    }
+  };
+
+  const corrections: Corrections = {
+    editTask: (id, changes) => correct(() => editTask(id, changes), "Task updated"),
+    dismissTask: (id) => correct(() => dismissTask(id), "Task dismissed"),
+    editMeeting: (id, changes) => correct(() => editMeeting(id, changes), "Meeting updated"),
+    dismissMeeting: (id) => correct(() => dismissMeeting(id), "Meeting dismissed"),
+    editEmail: (id, changes) => correct(() => editEmail(id, changes), "Email updated"),
+    reprocessEmail: (id) => correct(() => reprocessEmail(id), "Email re-analysed"),
+  };
+
   const handleToggleTask = async (taskId: number, currentStatus: string) => {
     const newStatus = currentStatus === "completed" ? "pending" : "completed";
 
@@ -186,5 +219,6 @@ export function useDashboard() {
     loadMoreEmails,
     handleSyncProcess,
     handleToggleTask,
+    corrections,
   };
 }

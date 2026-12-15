@@ -1,4 +1,8 @@
+import { useState } from "react";
 import type { Task } from "@/types";
+import { useCorrections } from "@/lib/corrections";
+import EditControls from "./EditControls";
+import TaskEditForm from "./TaskEditForm";
 import { daysFromToday, parseLocalDate } from "@/lib/dates";
 import { priorityColors } from "@/lib/styles";
 import SourceEmailLink from "./SourceEmailLink";
@@ -24,9 +28,13 @@ function getDueDateStatus(due_date: string): { label: string; className: string 
 export default function TaskCard({ task, onToggle }: Props) {
   const priority = task.priority || "Low";
   const isCompleted = task.status === "completed";
+  const [editing, setEditing] = useState(false);
+  const { dismissTask } = useCorrections();
+
+  if (editing) return <TaskEditForm task={task} onDone={() => setEditing(false)} />;
 
   return (
-    <div className={`flex gap-3 p-3 rounded-lg border transition-all ${
+    <div className={`group flex gap-3 p-3 rounded-lg border transition-all ${
       isCompleted
         ? "border-gray-100 bg-gray-50 opacity-60"
         : "border-gray-100 hover:border-gray-200 hover:bg-gray-50"
@@ -62,8 +70,11 @@ export default function TaskCard({ task, onToggle }: Props) {
           }`}>
             {task.title}
           </p>
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${priorityColors[priority] ?? priorityColors["Low"]}`}>
-            {priority}
+          <span className="flex items-center gap-2 shrink-0">
+            <EditControls label={task.title} onEdit={() => setEditing(true)} onDismiss={() => dismissTask(task.id)} />
+            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${priorityColors[priority] ?? priorityColors["Low"]}`}>
+              {priority}
+            </span>
           </span>
         </div>
 

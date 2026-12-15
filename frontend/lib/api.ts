@@ -77,6 +77,24 @@ export const deleteAccount = async () => {
   window.location.href = "/login";
 };
 
+// Corrections
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+export type TaskChanges = { title?: string; description?: string | null; due_date?: string | null; priority?: string };
+export type MeetingChanges = {
+  title?: string; description?: string | null; meeting_date?: string; start_time?: string | null; end_time?: string | null;
+};
+export type EmailChanges = { category?: string; priority?: string };
+export const editTask = (id: number, changes: TaskChanges) => request(`/tasks/${id}`, json("PATCH", changes));
+export const dismissTask = (id: number) => request(`/tasks/${id}`, { method: "DELETE" });
+export const editMeeting = (id: number, changes: MeetingChanges) => request(`/meetings/${id}`, json("PATCH", changes));
+export const dismissMeeting = (id: number) => request(`/meetings/${id}`, { method: "DELETE" });
+export const editEmail = (id: number, changes: EmailChanges) => request(`/emails/${id}`, json("PATCH", changes));
+export const reprocessEmail = (id: number) => request(`/emails/${id}/reprocess`, { method: "POST" });
+
 export const updateTaskStatus = (taskId: number, status: string) =>
   request(`/tasks/${taskId}/status`, {
     method: "PATCH",

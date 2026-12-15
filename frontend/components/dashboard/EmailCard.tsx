@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useCorrections } from "@/lib/corrections";
 import { useGmailThreadUrl } from "@/lib/gmail";
 import { categoryColors, priorityColors } from "@/lib/styles";
 import type { Email } from "@/types";
@@ -5,6 +7,8 @@ import type { Email } from "@/types";
 type Props = {
   email: Email;
 };
+
+const CATEGORIES = ["Work", "Personal", "Finance", "Travel", "Social", "Promotional", "Other"];
 
 function parseSender(sender: string | null): { name: string; email: string } {
   if (!sender) return { name: "Unknown sender", email: "" };
@@ -30,9 +34,17 @@ export default function EmailCard({ email }: Props) {
   const category = email.category || "Unknown";
   const { name, email: senderEmail } = parseSender(email.sender);
   const gmailUrl = useGmailThreadUrl(email.thread_id);
+  const { editEmail, reprocessEmail } = useCorrections();
+  const [reprocessing, setReprocessing] = useState(false);
+
+  const reanalyse = async () => {
+    setReprocessing(true);
+    await reprocessEmail(email.id);
+    setReprocessing(false);
+  };
 
   return (
-    <div className="flex gap-3 p-3 rounded-lg hover:bg-gray-50 transition-all border border-transparent hover:border-gray-200">
+    <div className="group flex gap-3 p-3 rounded-lg hover:bg-gray-50 transition-all border border-transparent hover:border-gray-200">
       
       {/* Sender avatar */}
       <div className="w-9 h-9 rounded-full bg-gray-800 text-white flex items-center justify-center text-xs font-medium shrink-0">
@@ -66,13 +78,33 @@ export default function EmailCard({ email }: Props) {
           {email.summary || "No summary yet"}
         </p>
 
-        <div className="flex gap-1.5 mt-2">
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${categoryColors[category] ?? categoryColors["Unknown"]}`}>
-            {category}
-          </span>
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${priorityColors[priority] ?? priorityColors["Low"]}`}>
-            {priority}
-          </span>
+        <div className="flex items-center gap-1.5 mt-2">
+          {/* Chips double as selects so the user can correct the AI */}
+          <select
+            value={email.category ?? ""}
+            onChange={(e) => editEmail(email.id, { category: e.target.value })}
+            aria-label="Category"
+            className={`text-xs px-2 py-0.5 rounded-full font-medium appearance-none cursor-pointer ${categoryColors[category] ?? categoryColors["Unknown"]}`}
+          >
+            {!email.category && <option value="">Unknown</option>}
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select
+            value={priority}
+            onChange={(e) => editEmail(email.id, { priority: e.target.value })}
+            aria-label="Priority"
+            className={`text-xs px-2 py-0.5 rounded-full font-medium appearance-none cursor-pointer ${priorityColors[priority] ?? priorityColors["Low"]}`}
+          >
+            {["High", "Medium", "Low"].map((p) => <option key={p}>{p}</option>)}
+          </select>
+          <button
+            type="button"
+            onClick={reanalyse}
+            disabled={reprocessing}
+            className="ml-auto text-xs text-gray-400 hover:text-gray-700 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity disabled:opacity-100"
+          >
+            {reprocessing ? "Re-analysing…" : "Re-analyse"}
+          </button>
         </div>
       </div>
 

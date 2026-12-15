@@ -1,4 +1,8 @@
+import { useState } from "react";
 import type { Meeting } from "@/types";
+import { useCorrections } from "@/lib/corrections";
+import EditControls from "./EditControls";
+import MeetingEditForm from "./MeetingEditForm";
 import { formatTime, parseLocalDate } from "@/lib/dates";
 import MeetingExportLinks from "./MeetingExportLinks";
 import SourceEmailLink from "./SourceEmailLink";
@@ -15,9 +19,21 @@ export default function MeetingList({ meetings }: Props) {
   return (
     <div className="space-y-2">
       {meetings.map((meeting) => (
+        <MeetingItem key={meeting.id} meeting={meeting} />
+      ))}
+    </div>
+  );
+}
+
+function MeetingItem({ meeting }: { meeting: Meeting }) {
+  const [editing, setEditing] = useState(false);
+  const { dismissMeeting } = useCorrections();
+
+  if (editing) return <MeetingEditForm meeting={meeting} onDone={() => setEditing(false)} />;
+
+  return (
         <div
-          key={meeting.id}
-          className="flex gap-3 p-3 rounded-lg border border-gray-100 hover:border-gray-200 hover:bg-gray-50 transition-all"
+          className="group flex gap-3 p-3 rounded-lg border border-gray-100 hover:border-gray-200 hover:bg-gray-50 transition-all"
         >
           {/* Date block */}
           <div className="w-10 shrink-0 flex flex-col items-center justify-center bg-blue-50 rounded-lg py-1.5">
@@ -31,7 +47,10 @@ export default function MeetingList({ meetings }: Props) {
 
           {/* Details */}
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-800 truncate">{meeting.title}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-gray-800 truncate">{meeting.title}</p>
+              <EditControls label={meeting.title} onEdit={() => setEditing(true)} onDismiss={() => dismissMeeting(meeting.id)} />
+            </div>
             <p className="text-xs text-gray-400 mt-0.5">
               {formatTime(meeting.start_time)}
               {meeting.end_time ? ` → ${formatTime(meeting.end_time)}` : ""}
@@ -43,7 +62,5 @@ export default function MeetingList({ meetings }: Props) {
             <MeetingExportLinks meeting={meeting} />
           </div>
         </div>
-      ))}
-    </div>
   );
 }

@@ -10,6 +10,7 @@ from app.auth.routes import router as auth_router
 from app.routers.sync import router as sync_router
 from app.routers.account import router as account_router
 from app.routers.jobs import router as jobs_router
+from app.routers.corrections import router as corrections_router
 from app.services.job_service import fail_stale_jobs
 from app.security.encryption import validate_encryption_config
 from app.config import (
@@ -62,5 +63,6 @@ def create_app():
     app.include_router(data_router)
     app.include_router(account_router)
     app.include_router(jobs_router)
+    app.include_router(corrections_router)
 
     return app  

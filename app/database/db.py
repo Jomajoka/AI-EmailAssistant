@@ -93,6 +93,15 @@ def init_db():
         ADD COLUMN IF NOT EXISTS last_error TEXT
     """)
 
+    # User corrections: edited items survive re-processing, dismissed ones stay hidden.
+    for table in ("tasks", "meetings"):
+        cursor.execute(f"""
+        ALTER TABLE {table}
+            ADD COLUMN IF NOT EXISTS user_edited BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS dismissed BOOLEAN NOT NULL DEFAULT FALSE
+        """)
+    cursor.execute("ALTER TABLE emails ADD COLUMN IF NOT EXISTS user_edited BOOLEAN NOT NULL DEFAULT FALSE")
+
     # Indexes for the per-user listings and joins.
     cursor.execute("CREATE INDEX IF NOT EXISTS emails_user_received ON emails (user_id, received_at DESC, id DESC)")
     cursor.execute("CREATE INDEX IF NOT EXISTS emails_user_unprocessed ON emails (user_id) WHERE processed = FALSE")
@@ -404,7 +413,7 @@ def get_tasks_for_user(user_id):
                e.id, e.subject, e.sender, e.thread_id
         FROM tasks t
         JOIN emails e ON t.source_email_id = e.id
-        WHERE e.user_id = %s
+        WHERE e.user_id = %s AND NOT t.dismissed
         ORDER BY t.created_at DESC
     """, (user_id,))
 
@@ -426,7 +435,7 @@ def get_meetings_for_user(user_id):
                e.id, e.subject, e.sender, e.thread_id
         FROM meetings m
         JOIN emails e ON m.source_email_id = e.id
-        WHERE e.user_id = %s
+        WHERE e.user_id = %s AND NOT m.dismissed
         ORDER BY m.meeting_date ASC
     """, (user_id,))
 
@@ -508,3 +517,72 @@ def get_emails_for_user(user_id, limit=20, before=None, category=None, priority=
         )
         for email_id, thread_id, sender, subject, received_at, summary, category, priority in rows
     ]
+
+
+# ---------- user corrections ----------
+
+_EDITABLE = {
+    "tasks": {"title", "description", "due_date", "priority"},
+    "meetings": {"title", "description", "meeting_date", "start_time", "end_time"},
+    "emails": {"category", "priority"},
+}
+_ENCRYPTED = {"title", "description"}
+
+
+def _owned_item_condition(table):
+    if table == "emails":
+        return "id = %s AND user_id = %s"
+    return "id = %s AND NOT dismissed AND source_email_id IN (SELECT id FROM emails WHERE user_id = %s)"
+
+
+def update_user_item(table, user_id, item_id, fields):
+    """Apply a user's edit to a task, meeting or email they own. Returns False if not found."""
+    assert set(fields) <= _EDITABLE[table], fields
+    assignments = [f"{column} = %s" for column in fields] + ["user_edited = TRUE"]
+    values = [encrypt_value(v) if column in _ENCRYPTED else v for column, v in fields.items()]
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            f"UPDATE {table} SET {', '.join(assignments)} WHERE {_owned_item_condition(table)}",
+            (*values, item_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
+def dismiss_user_item(table, user_id, item_id):
+    """Hide a task or meeting (kept, so re-processing doesn't recreate it). False if not found."""
+    assert table in ("tasks", "meetings")
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            f"UPDATE {table} SET dismissed = TRUE WHERE {_owned_item_condition(table)}",
+            (item_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
+def get_email_for_processing(user_id, email_id):
+    """(id, subject, body, received_at, sender) decrypted, or None if not the user's."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+        SELECT id, subject, body, received_at, sender
+        FROM emails WHERE id = %s AND user_id = %s
+        """, (email_id, user_id))
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    email_id, subject, body, received_at, sender = row
+    return email_id, decrypt_value(subject), decrypt_value(body), received_at, decrypt_value(sender)

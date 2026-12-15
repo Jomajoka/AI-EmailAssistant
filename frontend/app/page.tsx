@@ -11,6 +11,7 @@ import ProfileButton from "@/components/dashboard/ProfileButton";
 import TodayStrip from "@/components/dashboard/TodayStrip";
 import FirstRun from "@/components/dashboard/FirstRun";
 import { GmailAccountContext } from "@/lib/gmail";
+import { CorrectionsContext } from "@/lib/corrections";
 
 
 type MeetingView = "list" | "calendar";
@@ -19,7 +20,7 @@ export default function Dashboard() {
   const {
     user, emails, meetings, tasks, job, checkingAuth, dataLoaded,
     emailFilters, hasMoreEmails, loadingMore, changeEmailFilters, loadMoreEmails,
-    handleSyncProcess, handleToggleTask,
+    handleSyncProcess, handleToggleTask, corrections,
   } = useDashboard();
   const [meetingView, setMeetingView] = useState<MeetingView>("list");
 
@@ -36,6 +37,7 @@ export default function Dashboard() {
 
   return (
     <GmailAccountContext.Provider value={user?.email}>
+    <CorrectionsContext.Provider value={corrections}>
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
 
     {/* Header */}
@@ -115,6 +117,7 @@ export default function Dashboard() {
       </div>
       </div>
     </div>
+    </CorrectionsContext.Provider>
     </GmailAccountContext.Provider>
   );
 }
