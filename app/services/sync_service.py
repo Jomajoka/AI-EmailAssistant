@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 
 from app.auth.web_oauth import get_gmail_service
@@ -9,6 +10,8 @@ from app.database.db import (
     update_last_sync,
 )
 from app.services.gmail_service import get_email, list_message_ids
+
+logger = logging.getLogger(__name__)
 
 # Full messages fetched per sync. Anything beyond this is fetched by the next sync.
 SYNC_MAX_MESSAGES = 200
@@ -22,7 +25,7 @@ def sync_user_emails(user_id):
     service = get_gmail_service(user_id)
     last_sync = get_last_sync(user_id)
 
-    print(f"Starting email sync for user_id={user_id}")
+    logger.info("Starting email sync for user_id=%s", user_id)
 
     # -------- Build query --------
     if last_sync:
@@ -52,7 +55,7 @@ def sync_user_emails(user_id):
     more_available = len(new_ids) > len(batch_ids)
 
     emails = [get_email(service, message_id) for message_id in batch_ids]
-    print(f"Emails fetched for user_id={user_id}: {len(emails)}")
+    logger.info("Emails fetched for user_id=%s: %s", user_id, len(emails))
 
     conn = get_connection()
     cursor = conn.cursor()
@@ -87,7 +90,7 @@ def sync_user_emails(user_id):
         conn.commit()
 
     except Exception:
-        print(f"Sync failed for user_id={user_id}")
+        logger.error("Sync failed for user_id=%s", user_id)
         raise
 
     finally:

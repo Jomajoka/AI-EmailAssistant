@@ -1,10 +1,13 @@
 """Google OAuth settings shared by the login flow and the Gmail client."""
 
+import logging
 import json
 import os
 
 import requests
 from google_auth_oauthlib.flow import Flow
+
+logger = logging.getLogger(__name__)
 
 # Google's consent screen lets users untick individual scopes. By default oauthlib
 # then raises a bare Warning from fetch_token; relaxing it lets the callback check
@@ -47,7 +50,7 @@ def revoke_token(token):
     try:
         response = requests.post(REVOKE_URL, data={"token": token}, timeout=10)
     except requests.RequestException as exc:
-        print(f"Google token revoke failed: {type(exc).__name__}")
+        logger.warning("Google token revoke failed: %s", type(exc).__name__)
         return False
     # 400 means the token was already invalid or revoked, which is the outcome we want.
     return response.status_code in (200, 400)

@@ -1,4 +1,5 @@
 import base64
+import json
 import re
 from datetime import datetime, timezone
 from email.message import Message
@@ -84,6 +85,13 @@ def get_body(payload):
     return ""
 
 
+def has_attachment(part):
+    """True if any part is a real attachment (has a filename or attachmentId)."""
+    if part.get("filename") or part.get("body", {}).get("attachmentId"):
+        return True
+    return any(has_attachment(child) for child in part.get("parts", []))
+
+
 def get_received_at(message, date_header):
     """UTC "YYYY-MM-DD HH:MM:SS" for when Gmail received the message.
 
@@ -158,6 +166,6 @@ def get_email(service, message_id):
         "body": get_body(message['payload']),
         "snippet": message.get('snippet'),
         "received_at": get_received_at(message, date),
-        "has_attachment": True if 'parts' in message['payload'] else False,
-        "labels": str(message.get('labelIds'))
+        "has_attachment": has_attachment(message['payload']),
+        "labels": json.dumps(message.get('labelIds') or [])
     }

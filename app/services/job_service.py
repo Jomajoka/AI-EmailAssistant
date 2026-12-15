@@ -1,5 +1,6 @@
 """Sync & Process as one background job, with progress the UI can poll."""
 
+import logging
 import json
 
 import psycopg2.errors
@@ -12,6 +13,8 @@ from app.services.processing_service import (
     process_unprocessed_emails,
 )
 from app.services.sync_service import sync_user_emails
+
+logger = logging.getLogger(__name__)
 
 KIND_SYNC_PROCESS = "sync_process"
 ACTIVE_STATUSES = ("queued", "running")
@@ -143,5 +146,5 @@ def run_sync_process_job(job_id, user_id):
         _update(job_id, status="failed", progress=progress, error="already_running")
     except Exception as exc:
         # Type only: messages can contain email content.
-        print(f"Job {job_id} failed: {type(exc).__name__}")
+        logger.error("Job %s failed: %s", job_id, type(exc).__name__)
         _update(job_id, status="failed", progress=progress, error=type(exc).__name__)

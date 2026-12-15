@@ -1,3 +1,4 @@
+import logging
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
@@ -9,6 +10,8 @@ from app.auth.google import GMAIL_READONLY, make_flow
 from app.database.db import get_connection
 from app.security.encryption import encrypt_value
 import os
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -30,7 +33,7 @@ def login(request: Request):
     )
 
     request.session["oauth_state"] = state
-    print("OAuth login started")
+    logger.info("OAuth login started")
     return RedirectResponse(authorization_url)
 
 
@@ -41,7 +44,7 @@ def auth_callback(
     state: str | None = None,
     error: str | None = None,
 ):
-    print("OAuth callback received")
+    logger.info("OAuth callback received")
     # One use only: a replayed callback URL fails the state check.
     stored_state = request.session.pop("oauth_state", None)
 
@@ -59,7 +62,7 @@ def auth_callback(
         flow.fetch_token(code=code)
         credentials = flow.credentials
     except Exception as exc:
-        print(f"OAuth token exchange failed: {type(exc).__name__}")
+        logger.warning("OAuth token exchange failed: %s", type(exc).__name__)
         return login_error("oauth_failed")
 
     granted = credentials.granted_scopes
@@ -70,7 +73,7 @@ def auth_callback(
         service = build("gmail", "v1", credentials=credentials)
         profile = service.users().getProfile(userId="me").execute()
     except Exception as exc:
-        print(f"Gmail profile lookup failed: {type(exc).__name__}")
+        logger.warning("Gmail profile lookup failed: %s", type(exc).__name__)
         return login_error("oauth_failed")
 
     email = profile["emailAddress"]

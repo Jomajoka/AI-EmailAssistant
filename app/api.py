@@ -19,9 +19,12 @@ from app.config import (
     is_production,
     validate_app_config,
 )
+import logging
 import os
 
 def create_app():
+    # Uvicorn configures its own loggers only; give app.* loggers INFO output too.
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s")
     validate_app_config()
     validate_encryption_config()
     init_db()

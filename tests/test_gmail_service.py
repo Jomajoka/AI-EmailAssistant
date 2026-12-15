@@ -116,3 +116,28 @@ def test_no_usable_date_at_all_still_returns_a_timestamp(headers):
 def test_html_entities_are_decoded_only_once():
     # "&amp;lt;" in the HTML is the literal text "&lt;", not "<".
     assert get_body(text_part("text/html", "<p>Use &amp;lt;br&amp;gt;</p>")) == "Use &lt;br&gt;"
+
+
+# ---------- attachments and labels ----------
+
+
+def test_plain_multipart_without_attachment_is_not_flagged():
+    payload = multipart("multipart/alternative", text_part("text/plain", "hi"), text_part("text/html", "<p>hi</p>"))
+    email = get_email(FakeGmailService([message("1", payload)]), "1")
+    assert email["has_attachment"] is False
+
+
+def test_nested_attachment_is_flagged():
+    payload = multipart(
+        "multipart/mixed",
+        multipart("multipart/alternative", text_part("text/plain", "hi")),
+        {"mimeType": "application/pdf", "filename": "a.pdf", "headers": [], "body": {"attachmentId": "x"}},
+    )
+    assert get_email(FakeGmailService([message("1", payload)]), "1")["has_attachment"] is True
+
+
+def test_labels_are_stored_as_json():
+    import json
+
+    email = get_email(FakeGmailService([message("1", text_part("text/plain", "hi"))]), "1")
+    assert json.loads(email["labels"]) == ["INBOX"]

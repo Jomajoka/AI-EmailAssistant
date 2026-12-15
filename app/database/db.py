@@ -5,15 +5,6 @@ from app.security.encryption import decrypt_value, encrypt_value
 load_dotenv()
 
 
-'''def get_connection():
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        database=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        port=os.getenv("DB_PORT")
-    )'''
-
 def get_connection():
     return psycopg2.connect(os.getenv("DATABASE_URL"))
 
@@ -131,27 +122,6 @@ def init_db():
     conn.close()
 
 
-def get_or_create_user(email_address):
-    conn = get_connection()
-    cursor = conn.cursor()
-    # Insert if not exists
-    cursor.execute("""
-    INSERT INTO users (email_address)
-    VALUES (%s)
-    ON CONFLICT (email_address) DO NOTHING
-    """, (email_address,))
-    conn.commit()
-    # Fetch user id
-    cursor.execute("""
-    SELECT id FROM users WHERE email_address = %s
-    """, (email_address,))
-
-    user_id = cursor.fetchone()[0]
-
-    conn.close()
-    return user_id
-
-
 def insert_email(cursor, user_id, email_data):
     sender = encrypt_value(email_data["sender"])
     subject = encrypt_value(email_data["subject"])
@@ -185,31 +155,6 @@ def insert_email(cursor, user_id, email_data):
         email_data["has_attachment"],
         email_data["labels"]
     ))
-
-
-def get_latest_emails(user_id, limit=5):
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-    SELECT sender, subject, received_at, body
-    FROM emails
-    WHERE user_id = %s
-    ORDER BY received_at DESC
-    LIMIT %s
-    """, (user_id, limit))
-
-    rows = cursor.fetchall()
-    conn.close()
-    return [
-        (
-            decrypt_value(sender),
-            decrypt_value(subject),
-            received_at,
-            decrypt_value(body),
-        )
-        for sender, subject, received_at, body in rows
-    ]
 
 
 def get_user_tokens(user_id):

@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 import os
@@ -19,6 +20,8 @@ from app.services.agent_service import (
     clean_tasks,
     extract_email_intelligence,
 )
+
+logger = logging.getLogger(__name__)
 
 # An email that fails this many times is no longer retried (or paid for).
 MAX_PROCESS_ATTEMPTS = 3
@@ -177,14 +180,17 @@ def _process_batch(user_id, on_progress=None):
 
         except Exception as exc:
             failed_count += 1
-            print(f"Failed to process email ID {email_id}: {type(exc).__name__}")
+            logger.warning("Failed to process email %s: %s", email_id, type(exc).__name__)
             record_processing_failure(email_id, _error_text(exc))
 
         if on_progress:
             on_progress(processed_count, failed_count)
 
     remaining, gave_up = count_unprocessed_emails(user_id, MAX_PROCESS_ATTEMPTS)
-    print(f"{processed_count} emails analyzed, {failed_count} failed, {remaining} remaining.")
+    logger.info(
+        "user %s: %s emails analysed, %s failed, %s remaining",
+        user_id, processed_count, failed_count, remaining,
+    )
 
     return {
         "processed": processed_count,
