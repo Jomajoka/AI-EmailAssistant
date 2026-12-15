@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import type { Task } from "@/types";
 import TaskCard from "./TaskCard";
+import { daysFromToday } from "@/lib/dates";
 
 type Props = {
   tasks: Task[];
@@ -15,11 +16,7 @@ type DueDateFilter = "All" | "Overdue" | "Today" | "This Week" | "Upcoming";
 
 function getDueDateCategory(due_date?: string): DueDateFilter {
   if (!due_date) return "Upcoming";
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(due_date);
-  due.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const diffDays = daysFromToday(due_date);
   if (diffDays < 0) return "Overdue";
   if (diffDays === 0) return "Today";
   if (diffDays <= 7) return "This Week";

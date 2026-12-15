@@ -1,17 +1,10 @@
 import { useState } from "react";
 import type { Meeting } from "@/types";
+import { formatTime, parseLocalDate } from "@/lib/dates";
 
 type Props = {
   meetings: Meeting[];
 };
-
-function formatTime(time?: string) {
-  if (!time) return "";
-  const [h, m] = time.split(":");
-  const hour = parseInt(h);
-  const ampm = hour >= 12 ? "PM" : "AM";
-  return `${hour % 12 || 12}:${m} ${ampm}`;
-}
 
 function getDaysInMonth(year: number, month: number) {
   return new Date(year, month + 1, 0).getDate();
@@ -39,7 +32,7 @@ export default function MeetingCalendar({ meetings }: Props) {
   // Group meetings by day for current month/year
   const meetingsByDay: Record<number, Meeting[]> = {};
   meetings.forEach((meeting) => {
-    const date = new Date(meeting.meeting_date);
+    const date = parseLocalDate(meeting.meeting_date);
     if (
       date.getMonth() === currentMonth &&
       date.getFullYear() === currentYear

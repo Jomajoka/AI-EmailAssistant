@@ -1,4 +1,5 @@
 import type { Task } from "@/types";
+import { daysFromToday, parseLocalDate } from "@/lib/dates";
 
 type Props = {
   task: Task;
@@ -12,12 +13,7 @@ const priorityColors: Record<string, string> = {
 };
 
 function getDueDateStatus(due_date: string): { label: string; className: string } {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(due_date);
-  due.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const diffDays = daysFromToday(due_date);
 
   if (diffDays < 0) return { label: `Overdue by ${Math.abs(diffDays)} day${Math.abs(diffDays) !== 1 ? "s" : ""}`, className: "text-red-500" };
   if (diffDays === 0) return { label: "Due today", className: "text-orange-500" };
@@ -82,7 +78,7 @@ export default function TaskCard({ task, onToggle }: Props) {
         {task.due_date && (
           <div className="flex items-center gap-2 mt-1">
             <p className="text-xs text-gray-400">
-              Due {new Date(task.due_date).toLocaleDateString("en-US", {
+              Due {parseLocalDate(task.due_date).toLocaleDateString("en-US", {
                 month: "short",
                 day: "numeric",
               })}

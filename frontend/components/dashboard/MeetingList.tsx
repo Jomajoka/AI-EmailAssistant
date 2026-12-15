@@ -1,16 +1,9 @@
 import type { Meeting } from "@/types";
+import { formatTime, parseLocalDate } from "@/lib/dates";
 
 type Props = {
   meetings: Meeting[];
 };
-
-function formatTime(time?: string) {
-  if (!time) return "";
-  const [h, m] = time.split(":");
-  const hour = parseInt(h);
-  const ampm = hour >= 12 ? "PM" : "AM";
-  return `${hour % 12 || 12}:${m} ${ampm}`;
-}
 
 export default function MeetingList({ meetings }: Props) {
   if (meetings.length === 0) {
@@ -27,10 +20,10 @@ export default function MeetingList({ meetings }: Props) {
           {/* Date block */}
           <div className="w-10 shrink-0 flex flex-col items-center justify-center bg-blue-50 rounded-lg py-1.5">
             <p className="text-xs text-blue-400 font-medium uppercase leading-none">
-              {new Date(meeting.meeting_date).toLocaleDateString("en-US", { month: "short" })}
+              {parseLocalDate(meeting.meeting_date).toLocaleDateString("en-US", { month: "short" })}
             </p>
             <p className="text-lg font-semibold text-blue-700 leading-tight">
-              {new Date(meeting.meeting_date).getDate()}
+              {parseLocalDate(meeting.meeting_date).getDate()}
             </p>
           </div>
 
