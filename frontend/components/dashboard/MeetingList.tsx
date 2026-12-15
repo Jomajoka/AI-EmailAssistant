@@ -1,5 +1,6 @@
 import type { Meeting } from "@/types";
 import { formatTime, parseLocalDate } from "@/lib/dates";
+import SourceEmailLink from "./SourceEmailLink";
 
 type Props = {
   meetings: Meeting[];
@@ -12,9 +13,9 @@ export default function MeetingList({ meetings }: Props) {
 
   return (
     <div className="space-y-2">
-      {meetings.map((meeting, index) => (
+      {meetings.map((meeting) => (
         <div
-          key={index}
+          key={meeting.id}
           className="flex gap-3 p-3 rounded-lg border border-gray-100 hover:border-gray-200 hover:bg-gray-50 transition-all"
         >
           {/* Date block */}
@@ -37,6 +38,7 @@ export default function MeetingList({ meetings }: Props) {
             {meeting.description && (
               <p className="text-xs text-gray-400 mt-0.5 truncate">{meeting.description}</p>
             )}
+            <SourceEmailLink source={meeting.source_email} />
           </div>
         </div>
       ))}

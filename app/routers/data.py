@@ -39,6 +39,7 @@ def get_tasks(user_id: int = Depends(get_current_user)):
             "due_date": t[3],
             "priority": t[4],
             "status": t[5],
+            "source_email": t[6],
         }
         for t in tasks
     ]
@@ -71,6 +72,7 @@ def get_meetings(user_id: int = Depends(get_current_user)):
             "start_time": m[3],
             "end_time": m[4],
             "description": m[5],
+            "source_email": m[6],
         }
         for m in meetings
     ]
@@ -103,12 +105,14 @@ def get_emails(user_id: int = Depends(get_current_user)):
 
     return [
         {
-            "sender": e[0],
-            "subject": e[1],
-            "received_at": utc_iso(e[2]),
-            "summary": e[3],
-            "category": e[4],
-            "priority": e[5],
+            "id": e[0],
+            "thread_id": e[1],
+            "sender": e[2],
+            "subject": e[3],
+            "received_at": utc_iso(e[4]),
+            "summary": e[5],
+            "category": e[6],
+            "priority": e[7],
         }
         for e in emails
     ]

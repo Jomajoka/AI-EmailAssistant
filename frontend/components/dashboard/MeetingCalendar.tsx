@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Meeting } from "@/types";
 import { formatTime, parseLocalDate } from "@/lib/dates";
+import SourceEmailLink from "./SourceEmailLink";
 
 type Props = {
   meetings: Meeting[];
@@ -91,9 +92,9 @@ export default function MeetingCalendar({ meetings }: Props) {
 
         {/* Meeting details */}
         <div className="space-y-3">
-          {dayMeetings.map((meeting, index) => (
+          {dayMeetings.map((meeting) => (
             <div
-              key={index}
+              key={meeting.id}
               className="p-3 rounded-lg border border-blue-100 bg-blue-50"
             >
               <p className="text-sm font-medium text-gray-800">{meeting.title}</p>
@@ -106,6 +107,7 @@ export default function MeetingCalendar({ meetings }: Props) {
               {meeting.description && (
                 <p className="text-xs text-gray-500 mt-1">{meeting.description}</p>
               )}
+              <SourceEmailLink source={meeting.source_email} />
             </div>
           ))}
         </div>

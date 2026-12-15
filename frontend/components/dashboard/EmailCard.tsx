@@ -1,23 +1,13 @@
+import { useGmailThreadUrl } from "@/lib/gmail";
+import { categoryColors, priorityColors } from "@/lib/styles";
 import type { Email } from "@/types";
 
 type Props = {
   email: Email;
 };
 
-const priorityColors: Record<string, string> = {
-  High: "bg-red-100 text-red-700",
-  Medium: "bg-yellow-100 text-yellow-700",
-  Low: "bg-green-100 text-green-700",
-};
-
-const categoryColors: Record<string, string> = {
-  Work: "bg-blue-100 text-blue-700",
-  Personal: "bg-purple-100 text-purple-700",
-  Finance: "bg-orange-100 text-orange-700",
-  Unknown: "bg-gray-100 text-gray-600",
-};
-
-function parseSender(sender: string): { name: string; email: string } {
+function parseSender(sender: string | null): { name: string; email: string } {
+  if (!sender) return { name: "Unknown sender", email: "" };
   const match = sender.match(/^(.+?)\s*<(.+?)>$/);
   if (match) {
     return { name: match[1].trim(), email: match[2].trim() };
@@ -39,6 +29,7 @@ export default function EmailCard({ email }: Props) {
   const priority = email.priority || "Low";
   const category = email.category || "Unknown";
   const { name, email: senderEmail } = parseSender(email.sender);
+  const gmailUrl = useGmailThreadUrl(email.thread_id);
 
   return (
     <div className="flex gap-3 p-3 rounded-lg hover:bg-gray-50 transition-all border border-transparent hover:border-gray-200">
@@ -62,7 +53,15 @@ export default function EmailCard({ email }: Props) {
           </p>
         </div>
 
-        <p className="text-sm text-gray-700 font-medium truncate">{email.subject}</p>
+        <p className="text-sm text-gray-700 font-medium truncate">
+          {gmailUrl ? (
+            <a href={gmailUrl} target="_blank" rel="noopener noreferrer" className="hover:underline underline-offset-2" title="Open in Gmail">
+              {email.subject || "(no subject)"}
+            </a>
+          ) : (
+            email.subject || "(no subject)"
+          )}
+        </p>
         <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">
           {email.summary || "No summary yet"}
         </p>

@@ -12,8 +12,8 @@ export default function EmailList({ emails }: Props) {
 
   return (
     <div className="divide-y divide-gray-100">
-      {emails.map((email, index) => (
-        <EmailCard key={index} email={email} />
+      {emails.map((email) => (
+        <EmailCard key={email.id} email={email} />
       ))}
     </div>
   );

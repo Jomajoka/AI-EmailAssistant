@@ -39,3 +39,28 @@ def test_me_timestamps_are_marked_utc(db):
     assert me["last_sync_time"] == "2025-12-15T09:00:00Z"
     assert me["created_at"].endswith("Z")
     datetime.fromisoformat(me["created_at"].replace("Z", "+00:00"))
+
+
+def test_tasks_and_meetings_link_to_their_source_email(client):
+    from tests.conftest import log_in
+
+    user_id = _user_with_email()
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("INSERT INTO tasks (title, source_email_id) VALUES ('t', 1)")
+    cursor.execute("INSERT INTO meetings (title, meeting_date, source_email_id) VALUES ('m', '2026-12-20', 1)")
+    conn.commit()
+    conn.close()
+    log_in(client, user_id)
+
+    source = {"id": 1, "subject": "s", "sender": "a@b.c", "thread_id": "t1"}
+    assert client.get("/tasks").json()[0]["source_email"] == source
+    assert client.get("/meetings").json()[0]["source_email"] == source
+
+
+def test_emails_include_id_and_thread_id(client):
+    from tests.conftest import log_in
+
+    log_in(client, _user_with_email())
+    email = client.get("/emails").json()[0]
+    assert (email["id"], email["thread_id"]) == (1, "t1")

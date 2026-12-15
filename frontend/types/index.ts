@@ -6,9 +6,18 @@ type User = {
   csrf_token: string;
 };
 
+type SourceEmail = {
+  id: number;
+  subject: string | null;
+  sender: string | null;
+  thread_id: string | null;
+};
+
 type Email = {
-  sender: string;
-  subject: string;
+  id: number;
+  thread_id: string | null;
+  sender: string | null;
+  subject: string | null;
   received_at: string;
   summary?: string;
   category?: string;
@@ -16,11 +25,13 @@ type Email = {
 };
 
 type Meeting = {
+  id: number;
   title: string;
   meeting_date: string;
   start_time?: string;
   end_time?: string;
   description?: string;
+  source_email?: SourceEmail | null;
 };
 
 type Task = {
@@ -30,6 +41,7 @@ type Task = {
   due_date?: string;
   priority?: string;
   status?: string;
+  source_email?: SourceEmail | null;
 };
 type SyncResult = {
   new_emails_fetched: number;
@@ -60,4 +72,4 @@ type Job = {
   error: string | null;
 };
 
-export type { User, Email, Meeting, Task, SyncResult, ProcessResult, Job, JobProgress };
+export type { User, SourceEmail, Email, Meeting, Task, SyncResult, ProcessResult, Job, JobProgress };

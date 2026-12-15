@@ -1,15 +1,11 @@
 import type { Task } from "@/types";
 import { daysFromToday, parseLocalDate } from "@/lib/dates";
+import { priorityColors } from "@/lib/styles";
+import SourceEmailLink from "./SourceEmailLink";
 
 type Props = {
   task: Task;
   onToggle: (taskId: number, currentStatus: string) => void;
-};
-
-const priorityColors: Record<string, string> = {
-  High: "bg-red-100 text-red-700",
-  Medium: "bg-yellow-100 text-yellow-700",
-  Low: "bg-green-100 text-green-700",
 };
 
 function getDueDateStatus(due_date: string): { label: string; className: string } {
@@ -74,6 +70,8 @@ export default function TaskCard({ task, onToggle }: Props) {
         {task.description && (
           <p className="text-xs text-gray-400 mt-0.5 truncate">{task.description}</p>
         )}
+
+        <SourceEmailLink source={task.source_email} />
 
         {task.due_date && (
           <div className="flex items-center gap-2 mt-1">

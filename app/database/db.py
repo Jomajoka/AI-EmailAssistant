@@ -380,12 +380,22 @@ def insert_meeting(cursor, meeting):
     ))
 
 
+def _source_email(email_id, subject, sender, thread_id):
+    return {
+        "id": email_id,
+        "subject": decrypt_value(subject),
+        "sender": decrypt_value(sender),
+        "thread_id": thread_id,
+    }
+
+
 def get_tasks_for_user(user_id):
     conn = get_connection()
     cursor = conn.cursor()
 
     cursor.execute("""
-        SELECT t.id, t.title, t.description, t.due_date, t.priority, t.status
+        SELECT t.id, t.title, t.description, t.due_date, t.priority, t.status,
+               e.id, e.subject, e.sender, e.thread_id
         FROM tasks t
         JOIN emails e ON t.source_email_id = e.id
         WHERE e.user_id = %s
@@ -395,8 +405,10 @@ def get_tasks_for_user(user_id):
     rows = cursor.fetchall()
     conn.close()
     return [
-        (task_id, decrypt_value(title), decrypt_value(description), due_date, priority, status)
-        for task_id, title, description, due_date, priority, status in rows
+        (task_id, decrypt_value(title), decrypt_value(description), due_date, priority, status,
+         _source_email(email_id, subject, sender, thread_id))
+        for task_id, title, description, due_date, priority, status,
+            email_id, subject, sender, thread_id in rows
     ]
 
 def get_meetings_for_user(user_id):
@@ -404,7 +416,8 @@ def get_meetings_for_user(user_id):
     cursor = conn.cursor()
 
     cursor.execute("""
-        SELECT m.id, m.title, m.meeting_date, m.start_time, m.end_time, m.description
+        SELECT m.id, m.title, m.meeting_date, m.start_time, m.end_time, m.description,
+               e.id, e.subject, e.sender, e.thread_id
         FROM meetings m
         JOIN emails e ON m.source_email_id = e.id
         WHERE e.user_id = %s
@@ -414,8 +427,10 @@ def get_meetings_for_user(user_id):
     rows = cursor.fetchall()
     conn.close()
     return [
-        (meeting_id, decrypt_value(title), meeting_date, start_time, end_time, decrypt_value(description))
-        for meeting_id, title, meeting_date, start_time, end_time, description in rows
+        (meeting_id, decrypt_value(title), meeting_date, start_time, end_time, decrypt_value(description),
+         _source_email(email_id, subject, sender, thread_id))
+        for meeting_id, title, meeting_date, start_time, end_time, description,
+            email_id, subject, sender, thread_id in rows
     ]
 
 def update_task_status(task_id: int, status: str, user_id: int):
@@ -442,7 +457,7 @@ def get_emails_for_user(user_id, limit=20):
     cursor = conn.cursor()
 
     cursor.execute("""
-        SELECT sender, subject, received_at, summary, category, priority
+        SELECT id, thread_id, sender, subject, received_at, summary, category, priority
         FROM emails
         WHERE user_id = %s
         ORDER BY received_at DESC
@@ -453,6 +468,8 @@ def get_emails_for_user(user_id, limit=20):
     conn.close()
     return [
         (
+            email_id,
+            thread_id,
             decrypt_value(sender),
             decrypt_value(subject),
             received_at,
@@ -460,5 +477,5 @@ def get_emails_for_user(user_id, limit=20):
             category,
             priority,
         )
-        for sender, subject, received_at, summary, category, priority in rows
+        for email_id, thread_id, sender, subject, received_at, summary, category, priority in rows
     ]

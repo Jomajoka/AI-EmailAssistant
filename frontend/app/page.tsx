@@ -8,6 +8,7 @@ import TaskList from "@/components/dashboard/TaskList";
 import ActionBar from "@/components/dashboard/ActionBar";
 import MeetingCalendar from "@/components/dashboard/MeetingCalendar";
 import ProfileButton from "@/components/dashboard/ProfileButton";
+import { GmailAccountContext } from "@/lib/gmail";
 
 
 type MeetingView = "list" | "calendar";
@@ -25,6 +26,7 @@ export default function Dashboard() {
   }
 
   return (
+    <GmailAccountContext.Provider value={user?.email}>
     <div className="min-h-screen bg-gray-50 p-6">
 
     {/* Header */}
@@ -100,5 +102,6 @@ export default function Dashboard() {
       </div>
       </div>
     </div>
+    </GmailAccountContext.Provider>
   );
 }
